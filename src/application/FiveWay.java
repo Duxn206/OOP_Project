@@ -4,83 +4,97 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 
 public class FiveWay extends Junction {
-    private double roadWidth = 150; // Tăng nhẹ chiều rộng đường cho cân đối với map lớn
 
     public FiveWay(double x, double y) {
-        // Gợi ý truyền vào x=1500, y=800 từ CityMap
-        super(x, y);
-        // Ngã 5 cần 5 cột đèn giao thông
+        // Khởi tạo ngã 5 với 5 nhánh và tọa độ x, y
+        super(x, y, 5);
+        this.roadWidth = 150; // Giữ độ rộng đường riêng cho FiveWay
+
+        // Khởi tạo 5 cột đèn giao thông
         for (int i = 0; i < 5; i++) {
             lights.add(new TrafficLights(12, 10, 2, 1));
         }
     }
 
     @Override
-    public void draw(GraphicsContext gc, double scale) {
+    protected void drawRoads(GraphicsContext gc, double scale) {
         double sw = roadWidth * scale;
         double halfSw = sw / 2;
         double cx = x * scale;
         double cy = y * scale;
-        
-        // Tăng bán kính vòng xuyến cho xứng tầm với Canvas 3000
-        double roundaboutRadius = 180 * scale; 
-        double islandRadius = 80 * scale;
+        double roadLength = 2000 * scale; 
 
-        // 1. Vẽ các nhánh đường đâm ra tận biên màn hình
-        gc.setFill(Color.web("#3d3d3d"));
-        double roadLength = 3000 * scale; // Đảm bảo đường chạy hết Canvas
+        gc.setFill(Color.web("#3d3d3d")); // Màu nhựa đường
 
+        // 1. Vẽ 5 nhánh đường đâm ra ngoài
         for (int i = 0; i < 5; i++) {
-            double angle = Math.toRadians(i * 72); // 360/5 = 72 độ
-            double sin = Math.sin(angle);
+            double angle = Math.toRadians(i * 72); 
             double cos = Math.cos(angle);
+            double sin = Math.sin(angle);
             
-            // Tính toán 4 góc của đa giác nhánh đường
-            // Xoay các tọa độ dựa trên góc quay 72 độ
-            double x1 = cx + (halfSw * sin);
-            double y1 = cy - (halfSw * cos);
-            double x2 = cx - (halfSw * sin);
-            double y2 = cy + (halfSw * cos);
-            
-            // Kéo dài nhánh đường ra xa
-            double x3 = x2 + (roadLength * cos);
-            double y3 = y2 + (roadLength * sin);
-            double x4 = x1 + (roadLength * cos);
-            double y4 = y1 + (roadLength * sin);
+            // Vector pháp tuyến để tính độ rộng
+            double nx = -sin; 
+            double ny = cos;
+
+            double x1 = cx + nx * halfSw;
+            double y1 = cy + ny * halfSw;
+            double x2 = cx - nx * halfSw;
+            double y2 = cy - ny * halfSw;
+
+            double x3 = x2 + cos * roadLength;
+            double y3 = y2 + sin * roadLength;
+            double x4 = x1 + cos * roadLength;
+            double y4 = y1 + sin * roadLength;
 
             gc.fillPolygon(new double[]{x1, x2, x3, x4}, new double[]{y1, y2, y3, y4}, 4);
         }
 
-        // 2. Vẽ bùng binh trung tâm (Roundabout)
-        // Lớp nhựa đường tròn
-        gc.setFill(Color.web("#3d3d3d"));
+        // 2. Vẽ nền bùng binh (Lớp nhựa tròn trung tâm)
+        double roundaboutRadius = 180 * scale; 
         gc.fillOval(cx - roundaboutRadius, cy - roundaboutRadius, roundaboutRadius * 2, roundaboutRadius * 2);
-        
-        // Đảo cỏ màu xanh ở giữa
+    }
+
+    @Override
+    protected void drawSpecialFeatures(GraphicsContext gc, double scale) {
+        double cx = x * scale;
+        double cy = y * scale;
+        double islandRadius = 80 * scale;
+
+        // 1. Vẽ đảo cỏ xanh ở giữa
         gc.setFill(Color.web("#27ae60")); 
         gc.fillOval(cx - islandRadius, cy - islandRadius, islandRadius * 2, islandRadius * 2);
         
-        // Viền trắng bao quanh đảo cỏ
+        // 2. Viền trắng bao quanh đảo cỏ
         gc.setStroke(Color.WHITE);
         gc.setLineWidth(4 * scale);
         gc.strokeOval(cx - islandRadius, cy - islandRadius, islandRadius * 2, islandRadius * 2);
 
-        // 3. Vẽ vạch kẻ làn tròn trong vòng xuyến (Vạch đứt)
-        gc.setStroke(Color.web("#ffffff", 0.6)); // Màu trắng hơi trong suốt
+        // 3. Vẽ vạch kẻ làn đứt quãng trong bùng binh
+        gc.setStroke(Color.web("#ffffff", 0.6));
         gc.setLineWidth(2 * scale);
-        gc.setLineDashes(15 * scale); // Tạo vạch đứt
-        gc.strokeOval(cx - (islandRadius + 40 * scale), cy - (islandRadius + 40 * scale), 
-                      (islandRadius + 40 * scale) * 2, (islandRadius + 40 * scale) * 2);
-        gc.setLineDashes(0); // Reset vạch liền cho các nét vẽ sau
+        gc.setLineDashes(15 * scale); 
+        double dashRadius = islandRadius + 40 * scale;
+        gc.strokeOval(cx - dashRadius, cy - dashRadius, dashRadius * 2, dashRadius * 2);
+        
+        gc.setLineDashes(0); // Reset vạch liền
+    }
 
-        // 4. Vẽ đèn giao thông tại các lối vào vòng xuyến
+    @Override
+    protected void drawLights(GraphicsContext gc, double scale) {
+        double cx = x * scale;
+        double cy = y * scale;
+        double roundaboutRadius = 180 * scale;
+
         if (lights.size() >= 5) {
             for (int i = 0; i < 5; i++) {
                 double angle = Math.toRadians(i * 72);
-                // Đặt đèn ở mép ngoài bùng binh để xe dễ quan sát
+                
+                // Đặt đèn ở mép ngoài bùng binh (cách tâm một khoảng R + offset)
                 double lx = cx + (roundaboutRadius + 30 * scale) * Math.cos(angle);
                 double ly = cy + (roundaboutRadius + 30 * scale) * Math.sin(angle);
-                lights.get(i).draw(gc, lx, ly);
+                
+                // Sử dụng hàm draw của TrafficLights đã thêm lúc nãy
+                lights.get(i).draw(gc, lx, ly, scale);
             }
         }
     }

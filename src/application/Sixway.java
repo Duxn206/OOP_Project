@@ -11,18 +11,18 @@ import javafx.scene.paint.Color;
  * - Loại bỏ vạch kẻ thẳng chồng chéo
  * - Vẽ polygon nhánh đường đúng logic
  */
-public class SixWay extends Junction {
+public class Sixway extends Junction {
 
     private final double startAngle;
     private static final double ARM_LEN      = 300;
     private static final double ROUNDABOUT_R = 140;
     private static final double GRASS_RATIO  = 0.68;
 
-    public SixWay(double x, double y) {
+    public Sixway(double x, double y) {
         this(x, y, 0);
     }
 
-    public SixWay(double x, double y, double startAngle) {
+    public Sixway(double x, double y, double startAngle) {
         super(x, y, 6); 
         this.startAngle = startAngle;
         

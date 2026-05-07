@@ -294,4 +294,7 @@ public class TrafficController {
             }
         }.start();
     }
+    public CityMap getCityMap() {
+        return cityMap;
+    }
 }

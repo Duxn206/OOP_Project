@@ -103,4 +103,76 @@ public class TrafficLights {
         
         gc.restore();
     }
+    /**
+     * Hàm draw cơ bản (dạng cột đứng) để khớp với các lời gọi từ Junction/TrafficController.
+     * * @param gc Graphics context
+     * @param x Tọa độ x
+     * @param y Tọa độ y
+     */
+    public void draw(GraphicsContext gc, double x, double y) {
+        // Gọi hàm draw có scale với giá trị mặc định là 1.0
+        draw(gc, x, y, 1.0);
+    }
+
+    /**
+     * Hàm draw có hỗ trợ scale để đồng bộ với hệ thống zoom của bản đồ.
+     */
+    public void draw(GraphicsContext gc, double x, double y, double scale) {
+        double width = 14 * scale;
+        double height = 35 * scale;
+        double radius = 8 * scale;
+        double padding = 3 * scale;
+
+        // 1. Vẽ thân hộp đèn (hình chữ nhật bo góc)
+        gc.setFill(Color.web("#2c3e50")); // Màu xám đen kim loại
+        gc.fillRoundRect(x - width / 2, y - height / 2, width, height, 5 * scale, 5 * scale);
+
+        // 2. Vẽ cột đứng phía dưới hộp đèn
+        gc.setStroke(Color.web("#34495e"));
+        gc.setLineWidth(4 * scale);
+        gc.strokeLine(x, y + height / 2, x, y + height / 2 + 15 * scale);
+
+        // 3. Vẽ 3 bóng đèn (Đỏ, Vàng, Xanh)
+        
+        // Đèn Đỏ (Trên cùng)
+        gc.setFill(currentState == LightConstants.RED ? Color.RED : Color.web("#4d0000"));
+        gc.fillOval(x - radius / 2, y - height / 2 + padding, radius, radius);
+
+        // Đèn Vàng (Giữa)
+        gc.setFill(currentState == LightConstants.YELLOW ? Color.YELLOW : Color.web("#4d4d00"));
+        gc.fillOval(x - radius / 2, y - height / 2 + padding + radius + 2 * scale, radius, radius);
+
+        // Đèn Xanh (Dưới cùng)
+        gc.setFill(currentState == LightConstants.GREEN ? Color.LIME : Color.web("#004d00"));
+        gc.fillOval(x - radius / 2, y - height / 2 + padding + (radius + 2 * scale) * 2, radius, radius);
+        
+        // 4. Vẽ quầng sáng nhẹ nếu đèn đang bật (tạo hiệu ứng phát sáng)
+        drawGlow(gc, x, y, radius, scale);
+    }
+
+    /**
+     * Hiệu ứng phát sáng nhẹ cho bóng đèn đang bật.
+     */
+    private void drawGlow(GraphicsContext gc, double x, double y, double radius, double scale) {
+        double height = 35 * scale;
+        double padding = 3 * scale;
+        double glowX = x - radius / 2;
+        double glowY = 0;
+
+        if (currentState == LightConstants.RED) {
+            gc.setStroke(Color.web("#ff0000", 0.4));
+            glowY = y - height / 2 + padding;
+        } else if (currentState == LightConstants.YELLOW) {
+            gc.setStroke(Color.web("#ffff00", 0.4));
+            glowY = y - height / 2 + padding + radius + 2 * scale;
+        } else if (currentState == LightConstants.GREEN) {
+            gc.setStroke(Color.web("#00ff00", 0.4));
+            glowY = y - height / 2 + padding + (radius + 2 * scale) * 2;
+        }
+
+        if (glowY != 0) {
+            gc.setLineWidth(2 * scale);
+            gc.strokeOval(glowX - 2 * scale, glowY - 2 * scale, radius + 4 * scale, radius + 4 * scale);
+        }
+    }
 }

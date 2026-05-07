@@ -43,7 +43,7 @@ public class CityMap {
         ThreeWay jMidEast = new ThreeWay(2500, 1750, 270); 
 
         // Ngã 6 (Vòng xoay tâm điểm phía Đông)
-        SixWay jRoundabout = new SixWay(3500, 1750, 0); 
+        Sixway jRoundabout = new Sixway(3500, 1750, 0); 
 
         // ================= 2. KHỞI TẠO CÁC NÚT PHỤ TẠO VÀNH ĐAI =================
         
