@@ -1,6 +1,7 @@
 package application;
 
 import javafx.application.Application;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
 import javafx.scene.Scene;
@@ -73,12 +74,18 @@ public class Main extends Application {
                 }
             });
 
+            // Gói nhãn và nút bấm vào HBox
             HBox topPanel = new HBox(20, hint, btnToggleRender);
-            topPanel.setAlignment(Pos.CENTER);
-            topPanel.setStyle("-fx-padding: 15;");
-
+            topPanel.setAlignment(Pos.CENTER_LEFT); // Căn trái nội dung bên trong HBox
+            
+            // Không set padding ở HBox nữa để tránh bị phình to, chuyển padding sang StackPane Margin
+            
             StackPane overlay = new StackPane(scrollPane, topPanel);
-            StackPane.setAlignment(topPanel, Pos.TOP_CENTER); // Đặt UI nổi lên trên cùng
+            
+            // Đưa toàn bộ thanh UI lên góc TRÊN CÙNG BÊN TRÁI
+            StackPane.setAlignment(topPanel, Pos.TOP_LEFT); 
+            // Thêm Margin để UI cách mép màn hình 20 pixel cho đẹp mắt
+            StackPane.setMargin(topPanel, new Insets(20));
 
             Scene scene = new Scene(overlay, 1300, 900);
             scene.setFill(Color.web("#1a2a1a"));
@@ -123,7 +130,6 @@ public class Main extends Application {
         currentZoom = Math.max(0.20, Math.min(currentZoom + delta, 2.50));
         renderer.setZoom(currentZoom);
     }
-
     public static void main(String[] args) {
         launch(args);
     }

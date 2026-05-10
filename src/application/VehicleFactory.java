@@ -79,7 +79,7 @@ public class VehicleFactory {
 
         // 7. Hoàn tất tạo xe
         double angle = Math.toDegrees(Math.atan2(dy, dx));
-        int type = rand.nextInt(4);
+        int type = rand.nextInt(7); 
         Vehicles v;
         
         if (type == 0) {
@@ -89,13 +89,24 @@ public class VehicleFactory {
             v.isEmergency = true; 
         } else if (type == 2) {
             v = new Car(startX, startY, new AggressiveDriver());
-        } else {
+        } else if (type == 3) {
             v = new Bus(startX, startY, new NormalDriver());
+        } else if (type == 4) {
+            // Xe máy đi bình thường (Kích thước nhỏ sẽ do class MotorBike định nghĩa)
+            v = new MotorBike(startX, startY, new NormalDriver()); 
+        } else if (type == 5) {
+            // Xe cứu hỏa (Xe ưu tiên)
+            v = new FireTruck(startX, startY, new PriorityDriver());
+            v.isEmergency = true;
+        } else {
+            // Xe cảnh sát (Xe ưu tiên)
+            v = new PoliceCar(startX, startY, new PriorityDriver());
+            v.isEmergency = true;
         }
 
         v.setAngle(angle);
-        v.setStartJunction(start); // Lưu lại điểm bắt đầu để xe biết đường
-        v.setTargetJunction(end);  // Lưu lại ngã tư phía trước để nhắm tới
+        v.setStartJunction(start); 
+        v.setTargetJunction(end);  
 
         return v;
     }

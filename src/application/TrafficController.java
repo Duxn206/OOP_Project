@@ -58,8 +58,7 @@ public class TrafficController {
     }
 
     private void updateLogic() {
-        // Xóa xe nếu nó bay ra khỏi bản đồ 5000x4000
-        vehicles.removeIf(v -> v.x < -100 || v.y < -100 || v.x > 5100 || v.y > 4100);
+        vehicles.removeIf(v -> v.isFinished || v.x < -100 || v.y < -100 || v.x > 5100 || v.y > 4100);
 
         for (Vehicles v : vehicles) {
             v.updateBehavior(cityMap, vehicles); 

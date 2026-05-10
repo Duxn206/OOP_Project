@@ -32,6 +32,9 @@ public abstract class Vehicles {
         this.speed = speed;
         this.type = type;
         this.isEmergency = isEmergency;
+        // Đặt ở cuối hàm khởi tạo (Constructor) của Vehicles:
+        // Xe sẽ đi từ 4 đến 10 ngã tư rồi biến mất
+        this.junctionLimit = 4 + new java.util.Random().nextInt(7);
     }
 
     /**
@@ -86,4 +89,8 @@ public abstract class Vehicles {
 
     public Junction getStartJunction() { return startJunction; }
     public void setStartJunction(Junction j) { this.startJunction = j; }
+    // Thêm 3 biến này vào Vehicles
+    public boolean isFinished = false; // Đã đến đích chưa?
+    public int junctionsPassed = 0;    // Số ngã tư đã đi qua
+    public int junctionLimit;          // Quota ngã tư được phép đi
 }

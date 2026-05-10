@@ -3,89 +3,105 @@ package application;
 
 import java.util.List;
 
-/**
- * Tài xế "hổ báo": 
- * - Phóng nhanh, tăng tốc lẹ.
- * - Phanh cực trễ khi gặp đèn đỏ.
- * - Thích bám đuôi sát (tailgating) và lách ra để vượt.
- */
 public class AggressiveDriver extends NormalDriver {
 
     @Override
-    protected void handleIntersectionAndLogic(Vehicles v, CityMap cityMap, List<Vehicles> allVehicles) {
+    protected void handleTrafficAndTrafficJams(Vehicles v, CityMap cityMap, List<Vehicles> allVehicles) {
         Junction target = v.getTargetJunction();
         if (target == null) return;
-
+        
         double distToTarget = Math.hypot(v.x - target.getX(), v.y - target.getY());
 
-        // ========================================================
-        // 1. CHUYỂN HƯỚNG KHI ĐẾN GIAO LỘ (Dùng lại não của NormalDriver)
-        // ========================================================
-        if (distToTarget < target.getJunctionRadius() * 0.8) {
-            pickNextRoad(v, cityMap);
-            return;
+        // ====================================================================
+        // 1. ĐẾN GIAO LỘ: Kiểm tra số ngã tư đã đi và rẽ
+        // ====================================================================
+        if (distToTarget < target.getJunctionRadius() * 1.2) {
+            v.junctionsPassed++;
+            
+            if (v.junctionsPassed >= v.junctionLimit) {
+                v.isFinished = true; // Báo hiệu đã đến đích
+                v.setSpeed(0);
+                return; // Dừng lại, biến mất
+            } else {
+                pickNextRoad(v, cityMap); // Chọn đường mới
+                this.laneMultiplier = 1.0; // Ép xe bám lề phải để bo cua
+                return;
+            }
         }
 
-        // ========================================================
-        // 2. LOGIC ĐÈN ĐỎ (Phanh gấp, sát vạch mới thèm phanh)
-        // ========================================================
-        // NormalDriver phanh từ khoảng cách 100, Aggressive phanh ở khoảng cách 50
+        // 2. Logic đèn đỏ (Phanh gấp, sát vạch mới phanh)
         if (distToTarget < target.getJunctionRadius() + 50 && distToTarget > target.getJunctionRadius()) {
             if (!(target instanceof Corner)) {
                 if (target.getLights() != null && !target.getLights().isEmpty()) {
                     TrafficLights light = target.getLights().get(0); 
                     if (light.getCurrentState() == LightConstants.RED && !v.isEmergency) {
-                        v.setSpeed(0); // Phanh cháy lốp
+                        v.setSpeed(0); 
                         return; 
                     }
                 }
             }
         }
 
-        // ========================================================
-        // 3. LOGIC NÉ XE (Bám đuôi sát, hở ra là lách)
-        // ========================================================
-        Vehicles obstacle = null;
-        double minSafeDist = 70; // Tầm nhìn rất ngắn, thích đi sát xe trước
+        // 3. Quét gương chiếu hậu (Điểm mù)
+        boolean clearBlindSpot = true;
+        for (Vehicles other : allVehicles) {
+            if (v == other) continue;
+            if (Math.hypot(v.x - other.x, v.y - other.y) < 60) {
+                clearBlindSpot = false;
+                break;
+            }
+        }
+
+        // 4. KIỂM TRA CHƯỚNG NGẠI VẬT PHÍA TRƯỚC (Dùng Vector chuẩn xác)
+        boolean obstacleAhead = false;
+        boolean criticalBrake = false;
+        
+        double vxNormal = Math.cos(Math.toRadians(v.getAngle()));
+        double vyNormal = Math.sin(Math.toRadians(v.getAngle()));
+        double lookAheadDist = 80; // Nhìn xa hơn NormalDriver để chuẩn bị lách
+        double checkRadius = 30;
 
         for (Vehicles other : allVehicles) {
             if (v == other) continue;
-            double d = Math.hypot(v.x - other.x, v.y - other.y);
             
-            if (d < minSafeDist && isAhead(v, other)) {
-                obstacle = other;
-                minSafeDist = d;
+            double vecX = other.x - v.x;
+            double vecY = other.y - v.y;
+            double dist = Math.hypot(vecX, vecY);
+            
+            if (dist < 150) { 
+                double aheadDist = vecX * vxNormal + vecY * vyNormal;
+                double sideDist = vecX * -vyNormal + vecY * vxNormal; 
+
+                // Nếu có xe nằm trong vùng hộp chữ nhật phía trước
+                if (aheadDist > 0 && aheadDist < lookAheadDist + v.width/2 && Math.abs(sideDist) < checkRadius) {
+                    obstacleAhead = true;
+                    // Nếu quá sát (dưới 45px) HOẶC xe phía trước là xe ưu tiên -> Buộc phải phanh cháy lốp
+                    if (aheadDist < 45 || other.isEmergency) {
+                        criticalBrake = true;
+                    }
+                    break; 
+                }
             }
         }
 
-        if (obstacle != null) {
-            if (obstacle.isEmergency) { 
-                v.setSpeed(0); 
-                return; 
-            } 
-            
-            // Nếu quá sát (dưới 30) thì mới phanh, còn không thì cố tình lách
-            if (minSafeDist < 30) {
-                v.setSpeed(0); 
-            } else {
-                láchQuaVatCan(v, obstacle); 
-                v.setSpeed(obstacle.getSpeed() * 1.1); // Tăng tốc cố vượt xe trước
-            }
+        // 5. Xử lý sau khi quét
+        if (criticalBrake) {
+            v.setSpeed(0); // Quá nguy hiểm, phanh gấp!
+        } else if (obstacleAhead) {
+            // Lách sang trái
+            laneMultiplier -= 0.1;
+            if (laneMultiplier < -1.0) laneMultiplier = -1.0;
+            // Cố tình tăng tốc bứt lên
+            if (v.getSpeed() < 4.0) v.setSpeed(v.getSpeed() + 0.1); 
         } else {
-            // Đường trống -> Đạp ga sát ván (Max speed = 4.5)
+            // Đường trống -> Max speed 4.5
             if (v.getSpeed() < 4.5) v.setSpeed(v.getSpeed() + 0.15);
+            
+            // Chỉ tấp về lề khi đã thoát khỏi xe bên cạnh
+            if (clearBlindSpot) {
+                laneMultiplier += 0.05;
+                if (laneMultiplier > 1.0) laneMultiplier = 1.0;
+            }
         }
-    }
-
-    /**
-     * Thuật toán lách xe (Swerve)
-     */
-    private void láchQuaVatCan(Vehicles v, Vehicles obstacle) {
-        double rad = Math.toRadians(v.getAngle());
-        double lateralForce = 1.2; // Lực đánh lái sang hai bên
-        
-        // Đẩy tọa độ xe trượt sang lề trái một chút để lách
-        v.x -= Math.sin(rad) * lateralForce;
-        v.y += Math.cos(rad) * lateralForce;
     }
 }

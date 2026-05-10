@@ -231,6 +231,9 @@ public class BasicRenderEngine implements RenderEngine {
                 case "Car": gc.setFill(Color.GREEN); break;
                 case "Ambulance": gc.setFill(Color.WHITE); break;
                 case "Bus": gc.setFill(Color.ORANGE); break;
+                case "MotorBike": gc.setFill(Color.YELLOW); break; // Xe máy màu Vàng
+                case "FireTruck": gc.setFill(Color.FIREBRICK); break; // Cứu hỏa màu Đỏ sẫm
+                case "PoliceCar": gc.setFill(Color.DARKBLUE); break; // Cảnh sát màu Xanh dương đậm
                 default: gc.setFill(Color.GRAY);
             }
 
@@ -243,15 +246,24 @@ public class BasicRenderEngine implements RenderEngine {
             
             // Còi chớp cấp cứu
             if (v.isEmergency) {
-                // Nháy đèn theo thời gian thực (Giả lập nháy nhanh)
-                if (System.currentTimeMillis() % 400 < 200) {
-                    gc.setFill(Color.RED);
+                // Phân biệt kiểu nháy đèn theo loại xe
+                if (v.getType().equals("PoliceCar")) {
+                    // Cảnh sát: Chớp Xanh - Đỏ
+                    if (System.currentTimeMillis() % 400 < 200) gc.setFill(Color.RED);
+                    else gc.setFill(Color.BLUE);
+                } else if (v.getType().equals("FireTruck")) {
+                    // Cứu hỏa: Chớp Đỏ - Vàng
+                    if (System.currentTimeMillis() % 400 < 200) gc.setFill(Color.RED);
+                    else gc.setFill(Color.YELLOW);
                 } else {
-                    gc.setFill(Color.BLUE);
+                    // Cứu thương: Chớp Đỏ - Trắng
+                    if (System.currentTimeMillis() % 400 < 200) gc.setFill(Color.RED);
+                    else gc.setFill(Color.WHITE);
                 }
+                
+                // Vẽ hộp đèn chớp trên nóc xe
                 gc.fillRect(-5 * scale, -5 * scale, 10 * scale, 10 * scale); 
             }
-
             gc.restore(); 
 
             // Tên phương tiện (Luôn nằm ngang cho dễ đọc)
