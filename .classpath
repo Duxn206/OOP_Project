@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <classpath>
+<<<<<<< HEAD
 	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-25"/>
 	<classpathentry kind="src" path="src"/>
 	<classpathentry kind="lib" path="d:/openjfx-26.0.1_windows-x64_bin-sdk/javafx-sdk-26.0.1/lib/javafx.base.jar"/>
@@ -13,5 +14,24 @@
 	<classpathentry kind="lib" path="d:/openjfx-26.0.1_windows-x64_bin-sdk/javafx-sdk-26.0.1/lib/jdk.jsobject.jar"/>
 	<classpathentry kind="lib" path="d:/openjfx-26.0.1_windows-x64_bin-sdk/javafx-sdk-26.0.1/lib/jfx.incubator.input.jar"/>
 	<classpathentry kind="lib" path="d:/openjfx-26.0.1_windows-x64_bin-sdk/javafx-sdk-26.0.1/lib/jfx.incubator.richtext.jar"/>
+=======
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-25">
+		<attributes>
+			<attribute name="module" value="true"/>
+		</attributes>
+	</classpathentry>
+	<classpathentry kind="src" path="src"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/javafx.base.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/javafx.controls.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/javafx.fxml.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/javafx.graphics.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/javafx.media.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/javafx.swing.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/javafx.web.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/javafx-swt.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/jdk.jsobject.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/jfx.incubator.input.jar"/>
+	<classpathentry kind="lib" path="C:/Program Files/Java/javafx-sdk-26.0.1/lib/jfx.incubator.richtext.jar"/>
+>>>>>>> e0b8d2c7cfa59c11bfb3bb5e63792ee324e73466
 	<classpathentry kind="output" path="bin"/>
 </classpath>

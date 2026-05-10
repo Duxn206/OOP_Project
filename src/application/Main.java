@@ -1,23 +1,33 @@
 package application;
 
 import javafx.application.Application;
+<<<<<<< HEAD
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+=======
+>>>>>>> e0b8d2c7cfa59c11bfb3bb5e63792ee324e73466
 import javafx.scene.Group;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+<<<<<<< HEAD
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.HBox;
+=======
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.input.ScrollEvent;
+>>>>>>> e0b8d2c7cfa59c11bfb3bb5e63792ee324e73466
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
 public class Main extends Application {
 
+<<<<<<< HEAD
     // Biến quản lý Camera (Zoom) ở View
     private double currentZoom = 0.45;
 
@@ -27,6 +37,14 @@ public class Main extends Application {
             primaryStage.setTitle("Mô phỏng Giao thông Đô thị - Smart City");
 
             // Canvas đủ lớn để chứa toàn bộ bản đồ
+=======
+    @Override
+    public void start(Stage primaryStage) {
+        try {
+            primaryStage.setTitle("Mô phỏng Giao thông – Bản đồ liên thông");
+
+            // Canvas đủ lớn để chứa toàn bộ bản đồ ở mức zoom cao nhất
+>>>>>>> e0b8d2c7cfa59c11bfb3bb5e63792ee324e73466
             Canvas canvas = new Canvas(5000, 4000);
             GraphicsContext gc = canvas.getGraphicsContext2D();
 
@@ -35,6 +53,7 @@ public class Main extends Application {
             scrollPane.setPannable(true);           // kéo chuột giữa để pan
             scrollPane.setFitToWidth(false);
             scrollPane.setFitToHeight(false);
+<<<<<<< HEAD
             scrollPane.setStyle("-fx-background: #1a2a1a;"); 
 
             // ========================================================
@@ -86,10 +105,22 @@ public class Main extends Application {
             StackPane.setAlignment(topPanel, Pos.TOP_LEFT); 
             // Thêm Margin để UI cách mép màn hình 20 pixel cho đẹp mắt
             StackPane.setMargin(topPanel, new Insets(20));
+=======
+            scrollPane.setStyle("-fx-background: #1a2a1a;"); // viền xanh lá tối
+
+            // Nhãn hướng dẫn (↑↓ zoom, chuột giữa pan)
+            Label hint = new Label("↑ / ↓  –  Zoom in/out      Giữ chuột giữa  –  Pan");
+            hint.setStyle("-fx-text-fill: #ecf0f1; -fx-background-color: rgba(0,0,0,0.5);"
+                    + "-fx-padding: 4 10; -fx-font-size: 13;");
+
+            StackPane overlay = new StackPane(scrollPane, hint);
+            StackPane.setAlignment(hint, javafx.geometry.Pos.BOTTOM_CENTER);
+>>>>>>> e0b8d2c7cfa59c11bfb3bb5e63792ee324e73466
 
             Scene scene = new Scene(overlay, 1300, 900);
             scene.setFill(Color.web("#1a2a1a"));
 
+<<<<<<< HEAD
             // ========================================================
             // XỬ LÝ SỰ KIỆN ZOOM (Truyền lệnh cho RenderEngine)
             // ========================================================
@@ -101,10 +132,24 @@ public class Main extends Application {
                 switch (e.getCode()) {
                     case UP:   changeZoom(basicRenderer, 0.05); break;
                     case DOWN: changeZoom(basicRenderer, -0.05); break;
+=======
+            // Khởi tạo controller (nó tự tạo CityMap bên trong)
+            TrafficController controller = new TrafficController(gc);
+
+            // Bắt phím ↑↓ để zoom
+            canvas.setFocusTraversable(true);
+            canvas.requestFocus();
+            scene.setOnKeyPressed(e -> {
+                double z = controller.getCityMap().getZoom();
+                switch (e.getCode()) {
+                    case UP:   controller.getCityMap().setZoom(z + 0.05); break;
+                    case DOWN: controller.getCityMap().setZoom(z - 0.05); break;
+>>>>>>> e0b8d2c7cfa59c11bfb3bb5e63792ee324e73466
                     default:   break;
                 }
             });
 
+<<<<<<< HEAD
             // Zoom bằng con lăn chuột
             scene.addEventFilter(ScrollEvent.SCROLL, ev -> {
                 if (ev.getDeltaY() > 0) changeZoom(basicRenderer, 0.05);
@@ -113,6 +158,16 @@ public class Main extends Application {
             });
 
             // Bắt đầu vòng lặp Game
+=======
+            // Cuộn chuột cũng zoom được (tiện hơn)
+            scene.addEventFilter(ScrollEvent.SCROLL, ev -> {
+                double z = controller.getCityMap().getZoom();
+                if (ev.getDeltaY() > 0) controller.getCityMap().setZoom(z + 0.05);
+                else                    controller.getCityMap().setZoom(z - 0.05);
+                ev.consume();
+            });
+
+>>>>>>> e0b8d2c7cfa59c11bfb3bb5e63792ee324e73466
             controller.startSimulation();
 
             primaryStage.setScene(scene);
@@ -123,6 +178,7 @@ public class Main extends Application {
         }
     }
 
+<<<<<<< HEAD
     /**
      * Hàm tính toán giới hạn Zoom và gửi thông số cho Renderer
      */
@@ -134,3 +190,9 @@ public class Main extends Application {
         launch(args);
     }
 }
+=======
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
+>>>>>>> e0b8d2c7cfa59c11bfb3bb5e63792ee324e73466
