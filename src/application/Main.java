@@ -1,25 +1,31 @@
 package application;
 
 import javafx.application.Application;
+import javafx.geometry.Pos;
 import javafx.scene.Group;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
 public class Main extends Application {
 
+    // Biến quản lý Camera (Zoom) ở View
+    private double currentZoom = 0.45;
+
     @Override
     public void start(Stage primaryStage) {
         try {
-            primaryStage.setTitle("Mô phỏng Giao thông – Bản đồ liên thông");
+            primaryStage.setTitle("Mô phỏng Giao thông Đô thị - Smart City");
 
-            // Canvas đủ lớn để chứa toàn bộ bản đồ ở mức zoom cao nhất
+            // Canvas đủ lớn để chứa toàn bộ bản đồ
             Canvas canvas = new Canvas(5000, 4000);
             GraphicsContext gc = canvas.getGraphicsContext2D();
 
@@ -28,42 +34,78 @@ public class Main extends Application {
             scrollPane.setPannable(true);           // kéo chuột giữa để pan
             scrollPane.setFitToWidth(false);
             scrollPane.setFitToHeight(false);
-            scrollPane.setStyle("-fx-background: #1a2a1a;"); // viền xanh lá tối
+            scrollPane.setStyle("-fx-background: #1a2a1a;"); 
 
-            // Nhãn hướng dẫn (↑↓ zoom, chuột giữa pan)
-            Label hint = new Label("↑ / ↓  –  Zoom in/out      Giữ chuột giữa  –  Pan");
-            hint.setStyle("-fx-text-fill: #ecf0f1; -fx-background-color: rgba(0,0,0,0.5);"
-                    + "-fx-padding: 4 10; -fx-font-size: 13;");
+            // ========================================================
+            // KHỞI TẠO MVC (Model - View - Controller)
+            // ========================================================
+            // 1. Tạo View (Engine vẽ hình)
+            BasicRenderEngine basicRenderer = new BasicRenderEngine(gc);
+            basicRenderer.setZoom(currentZoom);
 
-            StackPane overlay = new StackPane(scrollPane, hint);
-            StackPane.setAlignment(hint, javafx.geometry.Pos.BOTTOM_CENTER);
+            // 2. Tạo Controller (Điều phối game, truyền View vào)
+            TrafficController controller = new TrafficController(basicRenderer);
+
+            // ========================================================
+            // GIAO DIỆN NÚT BẤM (UI CONTROLS)
+            // ========================================================
+            Label hint = new Label("↑ / ↓ : Zoom  |  Giữ chuột giữa : Kéo thả (Pan)");
+            hint.setStyle("-fx-text-fill: #ecf0f1; -fx-background-color: rgba(0,0,0,0.6); -fx-padding: 6 12; -fx-font-size: 14; -fx-background-radius: 5;");
+
+            // Nút bấm thực hiện yêu cầu "Đổi 2 chế độ hiển thị" của đề bài
+            Button btnToggleRender = new Button("Chuyển sang Graphic Mode");
+            btnToggleRender.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 12; -fx-background-radius: 5; cursor: hand;");
+            
+            btnToggleRender.setOnAction(e -> {
+                if (btnToggleRender.getText().contains("Graphic")) {
+                    btnToggleRender.setText("Chuyển về Basic Mode");
+                    btnToggleRender.setStyle("-fx-background-color: #2ecc71; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 12; -fx-background-radius: 5; cursor: hand;");
+                    
+                    // TODO: Sau này bạn tạo SpriteRenderEngine thì gỡ comment dòng dưới:
+                    // controller.setRenderEngine(new SpriteRenderEngine(gc));
+                    
+                } else {
+                    btnToggleRender.setText("Chuyển sang Graphic Mode");
+                    btnToggleRender.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 12; -fx-background-radius: 5; cursor: hand;");
+                    
+                    // Chuyển lại về chế độ vẽ hình hộp
+                    controller.setRenderEngine(basicRenderer);
+                }
+            });
+
+            HBox topPanel = new HBox(20, hint, btnToggleRender);
+            topPanel.setAlignment(Pos.CENTER);
+            topPanel.setStyle("-fx-padding: 15;");
+
+            StackPane overlay = new StackPane(scrollPane, topPanel);
+            StackPane.setAlignment(topPanel, Pos.TOP_CENTER); // Đặt UI nổi lên trên cùng
 
             Scene scene = new Scene(overlay, 1300, 900);
             scene.setFill(Color.web("#1a2a1a"));
 
-            // Khởi tạo controller (nó tự tạo CityMap bên trong)
-            TrafficController controller = new TrafficController(gc);
-
-            // Bắt phím ↑↓ để zoom
+            // ========================================================
+            // XỬ LÝ SỰ KIỆN ZOOM (Truyền lệnh cho RenderEngine)
+            // ========================================================
             canvas.setFocusTraversable(true);
             canvas.requestFocus();
+            
+            // Zoom bằng phím mũi tên
             scene.setOnKeyPressed(e -> {
-                double z = controller.getCityMap().getZoom();
                 switch (e.getCode()) {
-                    case UP:   controller.getCityMap().setZoom(z + 0.05); break;
-                    case DOWN: controller.getCityMap().setZoom(z - 0.05); break;
+                    case UP:   changeZoom(basicRenderer, 0.05); break;
+                    case DOWN: changeZoom(basicRenderer, -0.05); break;
                     default:   break;
                 }
             });
 
-            // Cuộn chuột cũng zoom được (tiện hơn)
+            // Zoom bằng con lăn chuột
             scene.addEventFilter(ScrollEvent.SCROLL, ev -> {
-                double z = controller.getCityMap().getZoom();
-                if (ev.getDeltaY() > 0) controller.getCityMap().setZoom(z + 0.05);
-                else                    controller.getCityMap().setZoom(z - 0.05);
+                if (ev.getDeltaY() > 0) changeZoom(basicRenderer, 0.05);
+                else                    changeZoom(basicRenderer, -0.05);
                 ev.consume();
             });
 
+            // Bắt đầu vòng lặp Game
             controller.startSimulation();
 
             primaryStage.setScene(scene);
@@ -72,6 +114,14 @@ public class Main extends Application {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /**
+     * Hàm tính toán giới hạn Zoom và gửi thông số cho Renderer
+     */
+    private void changeZoom(BasicRenderEngine renderer, double delta) {
+        currentZoom = Math.max(0.20, Math.min(currentZoom + delta, 2.50));
+        renderer.setZoom(currentZoom);
     }
 
     public static void main(String[] args) {
