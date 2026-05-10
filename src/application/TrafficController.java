@@ -1,0 +1,97 @@
+package application;
+
+import javafx.animation.AnimationTimer;
+import javafx.scene.canvas.GraphicsContext;
+import java.util.ArrayList;
+import java.util.List;
+
+public class TrafficController {
+    private CityMap cityMap;
+    private List<Vehicles> vehicles;
+    private RenderEngine renderer; // Interface xử lý đồ họa
+    
+    // Tọa độ tâm bản đồ dùng để tính toán giới hạn xóa xe
+    private final double CENTER_X = 960;
+    private final double CENTER_Y = 540;
+
+    /**
+     * Khởi tạo Controller.
+     * Vẫn nhận GraphicsContext từ JavaFX (ví dụ từ Main), nhưng ngay lập tức
+     * truyền nó cho BasicRenderEngine để đảm bảo tách biệt MVC.
+     */
+    public TrafficController(GraphicsContext gc) {
+        this.renderer = new BasicRenderEngine(gc); 
+        this.cityMap = new CityMap();
+        this.vehicles = new ArrayList<>();
+    }
+
+    /**
+     * Có thể tạo thêm Constructor thứ 2 nếu sau này muốn truyền hẳn
+     * RenderEngine từ ngoài vào (ví dụ khi muốn switch sang SpriteRenderEngine).
+     */
+    public TrafficController(RenderEngine renderer) {
+        this.renderer = renderer;
+        this.cityMap = new CityMap();
+        this.vehicles = new ArrayList<>();
+    }
+
+    /**
+     * Vòng lặp chính của mô phỏng (Game Loop).
+     */
+    public void startSimulation() {
+        new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                // 1. Cập nhật trạng thái bản đồ (ví dụ: đếm ngược đèn giao thông)
+                cityMap.updateLights(now);
+
+                // 2. Nhờ Factory kiểm tra thời gian và sinh xe tự động
+                VehicleFactory.spawnVehicleIfTime(now, vehicles, cityMap);
+
+                // 3. Cập nhật logic: Xóa xe cũ, di chuyển xe hiện tại
+                updateLogic();
+
+                // 4. Gọi Renderer để vẽ toàn bộ (Map + Xe) lên màn hình
+                renderer.renderAll(cityMap, vehicles);
+            }
+        }.start();
+    }
+
+    /**
+     * Hàm xử lý dọn dẹp bộ nhớ và kích hoạt hành vi của xe.
+     */
+    private void updateLogic() {
+        // Xóa xe nếu nó bay ra khỏi bản đồ 5000x4000
+    	vehicles.removeIf(v -> v.isFinished || v.x < -100 || v.y < -100 || v.x > 5100 || v.y > 4100);
+
+        for (Vehicles v : vehicles) {
+            v.updateBehavior(cityMap, vehicles); 
+            v.move(); 
+        }
+    }
+    /**
+     * Hàm phụ trợ tính khoảng cách từ xe đến tâm bản đồ.
+     */
+    private double calculateDistanceToCenter(Vehicles v) {
+        return Math.sqrt(Math.pow(v.x - CENTER_X, 2) + Math.pow(v.y - CENTER_Y, 2));
+    }
+
+    // --- GETTERS & SETTERS --- //
+
+    public CityMap getCityMap() {
+        return cityMap;
+    }
+
+    public List<Vehicles> getVehicles() {
+        return vehicles;
+    }
+
+    /**
+     * Hàm này rất hữu ích cho yêu cầu "Hai chế độ hiển thị GUI" của bạn.
+     * Bấm 1 nút trên giao diện, gọi hàm này truyền vào SpriteRenderEngine là đồ họa tự đổi.
+     */
+    public void setRenderEngine(RenderEngine newRenderer) {
+        this.renderer = newRenderer;
+    }
+   
+}
