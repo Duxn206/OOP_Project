@@ -1,0 +1,165 @@
+package application;
+
+import java.util.List; 
+
+public abstract class Vehicles {
+    // --- THUỘC TÍNH VẬT LÝ ---
+    public double x, y;             // Tọa độ của xe 
+    public int width, height;       // Kích thước xe
+    public String type;             // Loại xe (VD: "Car", "Ambulance")
+    public double speed;
+    public double angle;            // Góc hướng di chuyển (Độ)
+    public boolean isEmergency;     // Cờ đánh dấu xe ưu tiên
+    private static int nextId = 1;
+    private int vehicleId;
+    private String driverMode;
+    // --- BỘ NÃO ĐIỀU KHIỂN (STRATEGY PATTERN) ---
+    public DrivingStrategy driverBrain; 
+    public boolean isFinished = false; // Đã đến đích chưa?
+    public int junctionsPassed = 0;    // Số ngã tư đã đi qua
+    public int junctionLimit;          // Quota ngã tư được phép đi
+    public boolean wasRendered = false;
+    // --- THÔNG TIN ĐIỀU HƯỚNG ---
+    protected String plannedRoute = "STRAIGHT"; // Hướng định rẽ: "LEFT", "RIGHT", "STRAIGHT"
+    protected Junction targetJunction;          // Ngã rẽ mục tiêu phía trước
+    protected boolean isInRoundabout = false;   // Trạng thái: đang trong vòng xuyến
+    protected Junction startJunction;
+    
+    // --- MỚI THÊM: Biến lưu thời gian xe được sinh ra ---
+    private long spawnTime;
+
+    /**
+     * Constructor khởi tạo xe
+     */
+    public Vehicles(double x, double y, int width, int height, double speed, double angle, String type, DrivingStrategy driverBrain, boolean isEmergency) {
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+        this.angle = angle;
+        this.speed = speed;
+        this.type = type;
+        this.isEmergency = isEmergency;
+        this.driverBrain = driverBrain;
+
+        if (driverBrain instanceof AggressiveDriver) {
+            driverMode = "Aggressive";
+        }
+        else if (driverBrain instanceof PriorityDriver) {
+            driverMode = "Priority";
+        }
+        else {
+            driverMode = "Normal";
+        }
+        // Xe sẽ đi từ 4 đến 10 ngã tư rồi biến mất
+        this.junctionLimit = 4 + new java.util.Random().nextInt(7);
+        
+        // --- MỚI THÊM: Ghi chép lại thời điểm đẻ ra xe ---
+        this.spawnTime = System.currentTimeMillis();
+        this.vehicleId = nextId++;
+        
+    }
+
+    // --- MỚI THÊM: Hàm kiểm tra xe có phải là xe mới spawn (dưới 2 giây) không ---
+    public boolean isNewlySpawned() {
+        return (System.currentTimeMillis() - this.spawnTime) < 2000; 
+    }
+
+    public Junction getStartJunction() { return startJunction; }
+    public void setStartJunction(Junction j) { this.startJunction = j; }
+    
+    /**
+     * HÀM QUAN TRỌNG NHẤT CỦA STRATEGY PATTERN
+     */
+    public void updateBehavior(CityMap map, List<Vehicles> allVehicles) {
+        if (this.driverBrain != null) {
+            this.driverBrain.updateBehavior(this, map, allVehicles);
+        }
+    }
+
+    /**
+     * Di chuyển cơ bản dựa trên vận tốc và góc hướng (Toán học Vector)
+     */
+    public void move() {
+        // Bí thuật: Scale toàn bộ vận tốc của thế giới xuống còn 20%
+        double timeScale = 0.2; 
+        
+        this.x += (speed * timeScale) * Math.cos(Math.toRadians(angle));
+        this.y += (speed * timeScale) * Math.sin(Math.toRadians(angle));
+    }
+
+    // ==========================================
+    // GETTER & SETTER DÀNH CHO CÁC CLASS KHÁC
+    // ==========================================
+
+    public boolean isInRoundabout() { return isInRoundabout; }
+    public void setInRoundabout(boolean isInRoundabout) { this.isInRoundabout = isInRoundabout; }
+
+    public String getPlannedRoute() { return plannedRoute; }
+    public void setPlannedRoute(String route) { this.plannedRoute = route; }
+
+    public Junction getTargetJunction() { return targetJunction; }
+    public void setTargetJunction(Junction j) { this.targetJunction = j; }
+
+    public void setSpeed(double speed) { this.speed = speed; }
+    public double getSpeed() { return speed; }
+
+    public void setAngle(double angle) { this.angle = angle; }
+    public double getAngle() { return angle; }
+
+    public double getX() { return x; }
+    public double getY() { return y; }
+
+    public void setDriverType(DrivingStrategy moveType) {
+        this.driverBrain = moveType;
+    }
+
+    public String getType() { return type; }
+    
+    // Lấy chiều dài
+    public double getLength() { return this.height; }
+
+    // Lấy chiều rộng
+    public double getWidth() { return this.width; }
+    public int getVehicleId() {
+        return vehicleId;
+    }
+    public String getDisplayName() {
+        return type + " #" + vehicleId;
+    }
+    public String getDriverMode() {
+
+        if (driverBrain instanceof AggressiveDriver)
+            return "AGGRESSIVE";
+
+        if (driverBrain instanceof PriorityDriver)
+            return "PRIORITY";
+
+        return "NORMAL";
+    }
+    public boolean isExpired() {
+        return (System.currentTimeMillis() - spawnTime) >= 30000;
+    }
+    public void toggleDrivingMode() {
+
+        // Xe ưu tiên không cho đổi
+        if (isEmergency) {
+            return;
+        }
+
+        // Normal -> Aggressive
+        if (driverMode.equals("Normal")) {
+
+            driverBrain = new AggressiveDriver();
+            driverMode = "Aggressive";
+        }
+
+        // Aggressive -> Normal
+        else if (driverMode.equals("Aggressive")) {
+
+            driverBrain = new NormalDriver();
+            driverMode = "Normal";
+        }
+    }
+    
+}
