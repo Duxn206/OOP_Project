@@ -48,7 +48,7 @@ public class VehicleFactory {
         RoadSegment seg = roads.get(rand.nextInt(roads.size()));
 
         // 2. Chọn chiều đi: A -> B hoặc B -> A
-        boolean dir = rand.nextBoolean();
+        boolean dir = rand.nextBoolean(); 
         Junction start = dir ? seg.getStartJunction() : seg.getEndJunction();
         Junction end = dir ? seg.getEndJunction() : seg.getStartJunction();
 
