@@ -31,6 +31,7 @@ public class Main extends Application {
     @Override
     public void start(Stage primaryStage) {
         try {
+        	SoundManager.loadAllSounds();
             primaryStage.setTitle("Mô phỏng Giao thông Đô thị - Smart City");
 
             // Canvas đủ lớn để chứa toàn bộ bản đồ
@@ -64,8 +65,7 @@ public class Main extends Application {
 
             vehicleList.setPrefWidth(220);
             vehicleList.setPrefHeight(250);
-            vehicleList.setCellFactory(lv ->
-            new ListCell<Vehicles>() {
+            vehicleList.setCellFactory(lv ->  new ListCell<Vehicles>() {
 
         @Override
         protected void updateItem(
@@ -79,10 +79,10 @@ public class Main extends Application {
             }
             else {
 
-                setText(
-                        item.getDisplayName()
-                        + " | "
-                        + item.getDriverMode());
+            	String soundStatus = item.isMuted() ? "🔇 Muted" : "🔊 Playing";
+                setText(item.getDisplayName() 
+                        + " | " + item.getDriverMode() 
+                        + " | " + soundStatus);
             }
         }
     });
@@ -148,6 +148,7 @@ public class Main extends Application {
                 System.out.println("Đã click nút Spawn!");
                 canvas.requestFocus();
             });
+            // Nút đổi driver
             btnToggleDriver.setStyle(
             "-fx-background-color:#9b59b6;"
             + "-fx-text-fill:white;"
@@ -174,7 +175,28 @@ public class Main extends Application {
 
                 canvas.requestFocus();
             });
+
+            // --- NÚT BẬT TẮT ÂM THANH MỚI THÊM ---
+            Button btnToggleMute = new Button("Mute / Unmute");
+            btnToggleMute.setStyle("-fx-background-color:#e67e22; -fx-text-fill:white; -fx-font-weight:bold; -fx-padding:8 12; -fx-background-radius:6; -fx-cursor:hand;");
             
+         // Giả sử đây là sự kiện click nút Mute/Unmute trên giao diện của bạn:
+            btnToggleMute.setOnAction(event -> {
+                // 1. Lấy chiếc xe đang được chọn từ danh sách hiển thị bên phải
+                Vehicles selectedVehicle = vehicleList.getSelectionModel().getSelectedItem();
+                
+                if (selectedVehicle != null) {
+                    // 2. Gọi hàm toggleMute để bật/tắt âm thanh của xe đó
+                    selectedVehicle.toggleMute();
+                    
+                    // 3. Cập nhật lại giao diện hiển thị (Refresh ListView để chuyển từ Muted thành Playing hoặc ngược lại)
+                    vehicleList.refresh(); 
+                } else {
+                    System.out.println("Vui lòng chọn một chiếc xe trong danh sách trước khi bấm Mute/Unmute!");
+                }
+            });
+
+
             // Gói nhãn và 3 nút bấm vào VBox (Xếp dọc)
             VBox uiContainer = new VBox(
             	    8,
@@ -185,10 +207,15 @@ public class Main extends Application {
             	);    
             uiContainer.setMaxSize(VBox.USE_PREF_SIZE, VBox.USE_PREF_SIZE); 
 
+            // Gói 2 nút nằm CẠNH NHAU theo chiều ngang (HBox)
+            javafx.scene.layout.HBox driverActionButtons = new javafx.scene.layout.HBox(10, btnToggleDriver, btnToggleMute);
+            driverActionButtons.setAlignment(Pos.CENTER);
+
+            // Gói ListView và hàng nút bấm vào panel bên phải
             VBox driverPanel = new VBox(
                     8,
                     vehicleList,
-                    btnToggleDriver
+                    driverActionButtons // Thay thế nút đơn cũ bằng HBox chứa 2 nút cạnh nhau
             );
 
             driverPanel.setMaxSize(

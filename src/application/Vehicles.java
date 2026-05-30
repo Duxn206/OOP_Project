@@ -1,5 +1,5 @@
 package application;
-
+import javafx.scene.media.AudioClip;
 import java.util.List; 
 
 public abstract class Vehicles {
@@ -24,7 +24,39 @@ public abstract class Vehicles {
     protected Junction targetJunction;          // Ngã rẽ mục tiêu phía trước
     protected boolean isInRoundabout = false;   // Trạng thái: đang trong vòng xuyến
     protected Junction startJunction;
-    
+ // --- THUỘC TÍNH MỚI CHO ÂM THANH ---
+    protected boolean isMuted = true; // Mặc định tất cả xe BỊ TẮT ÂM lúc đầu
+    protected AudioClip engineSound;
+
+    // Hàm khởi tạo âm thanh (Gọi hàm này ở cuối Constructor của class Vehicles)
+ // Thay thế hàm initEngineSound() cũ bằng hàm này
+
+
+    // Thay thế hàm toggleMute() cũ bằng hàm an toàn này
+    public void toggleMute() {
+        this.isMuted = !this.isMuted;
+        
+        if (this.engineSound != null) {
+            if (this.isMuted) {
+                this.engineSound.stop(); // Dừng phát hoàn toàn
+                System.out.println("-> [MUTE] Đã tắt tiếng xe: " + this.getDisplayName());
+            } else {
+                this.engineSound.play(); // Phát lại từ đầu hoặc tiếp tục
+                System.out.println("-> [PLAY] Đã bật tiếng xe: " + this.getDisplayName());
+            }
+        }
+    }
+
+    public boolean isMuted() {
+        return isMuted;
+    }
+
+    // Hàm dọn dẹp âm thanh khi xe bị xóa khỏi simulation (Tránh tràn bộ nhớ và lỗi tiếng lặp)
+    public void stopAllSounds() {
+        if (engineSound != null && engineSound.isPlaying()) {
+            engineSound.stop();
+        }
+    }
     // --- MỚI THÊM: Biến lưu thời gian xe được sinh ra ---
     private long spawnTime;
 
@@ -57,7 +89,7 @@ public abstract class Vehicles {
         // --- MỚI THÊM: Ghi chép lại thời điểm đẻ ra xe ---
         this.spawnTime = System.currentTimeMillis();
         this.vehicleId = nextId++;
-        
+        this.engineSound = SoundManager.getSound(type);
     }
 
     // --- MỚI THÊM: Hàm kiểm tra xe có phải là xe mới spawn (dưới 2 giây) không ---

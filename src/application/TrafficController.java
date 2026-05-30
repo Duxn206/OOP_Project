@@ -84,7 +84,10 @@ public class TrafficController {
                     || v.y < -100
                     || v.x > 5100
                     || v.y > 4100;
-
+            if (remove) {
+                        v.stopAllSounds(); // : Dừng phát nhạc ngay khi xe bị xóa
+                        System.out.println("REMOVE: " + v.getDisplayName());
+                    }
             if (remove) {
                 System.out.println(
                         "REMOVE: "
