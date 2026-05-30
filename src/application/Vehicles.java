@@ -10,7 +10,9 @@ public abstract class Vehicles {
     public double speed;
     public double angle;            // Góc hướng di chuyển (Độ)
     public boolean isEmergency;     // Cờ đánh dấu xe ưu tiên
-
+    private static int nextId = 1;
+    private int vehicleId;
+    private String driverMode;
     // --- BỘ NÃO ĐIỀU KHIỂN (STRATEGY PATTERN) ---
     public DrivingStrategy driverBrain; 
     public boolean isFinished = false; // Đã đến đích chưa?
@@ -35,16 +37,27 @@ public abstract class Vehicles {
         this.width = width;
         this.height = height;
         this.angle = angle;
-        this.driverBrain = driverBrain;
         this.speed = speed;
         this.type = type;
         this.isEmergency = isEmergency;
-        
+        this.driverBrain = driverBrain;
+
+        if (driverBrain instanceof AggressiveDriver) {
+            driverMode = "Aggressive";
+        }
+        else if (driverBrain instanceof PriorityDriver) {
+            driverMode = "Priority";
+        }
+        else {
+            driverMode = "Normal";
+        }
         // Xe sẽ đi từ 4 đến 10 ngã tư rồi biến mất
         this.junctionLimit = 4 + new java.util.Random().nextInt(7);
         
         // --- MỚI THÊM: Ghi chép lại thời điểm đẻ ra xe ---
         this.spawnTime = System.currentTimeMillis();
+        this.vehicleId = nextId++;
+        
     }
 
     // --- MỚI THÊM: Hàm kiểm tra xe có phải là xe mới spawn (dưới 2 giây) không ---
@@ -108,4 +121,42 @@ public abstract class Vehicles {
 
     // Lấy chiều rộng
     public double getWidth() { return this.width; }
+    public int getVehicleId() {
+        return vehicleId;
+    }
+    public String getDisplayName() {
+        return type + " #" + vehicleId;
+    }
+    public String getDriverMode() {
+
+        if (driverBrain instanceof AggressiveDriver)
+            return "AGGRESSIVE";
+
+        if (driverBrain instanceof PriorityDriver)
+            return "PRIORITY";
+
+        return "NORMAL";
+    }
+    public void toggleDrivingMode() {
+
+        // Xe ưu tiên không cho đổi
+        if (isEmergency) {
+            return;
+        }
+
+        // Normal -> Aggressive
+        if (driverMode.equals("Normal")) {
+
+            driverBrain = new AggressiveDriver();
+            driverMode = "Aggressive";
+        }
+
+        // Aggressive -> Normal
+        else if (driverMode.equals("Aggressive")) {
+
+            driverBrain = new NormalDriver();
+            driverMode = "Normal";
+        }
+    }
+    
 }
