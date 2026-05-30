@@ -15,7 +15,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox; 
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
-
+import javafx.scene.control.ListView;
+import javafx.scene.control.ListCell;
 public class Main extends Application {
 
     // Biến quản lý Camera (Zoom) ở View
@@ -53,7 +54,34 @@ public class Main extends Application {
             currentRenderer.setZoom(currentZoom);
 
             TrafficController controller = new TrafficController(currentRenderer);
+            ListView<Vehicles> vehicleList =
+                    new ListView<>();
 
+
+            vehicleList.setPrefWidth(220);
+            vehicleList.setPrefHeight(250);
+            vehicleList.setCellFactory(lv ->
+            new ListCell<Vehicles>() {
+
+        @Override
+        protected void updateItem(
+                Vehicles item,
+                boolean empty) {
+
+            super.updateItem(item, empty);
+
+            if (empty || item == null) {
+                setText(null);
+            }
+            else {
+
+                setText(
+                        item.getDisplayName()
+                        + " | "
+                        + item.getDriverMode());
+            }
+        }
+    });
             // ========================================================
             // GIAO DIỆN NÚT BẤM (UI CONTROLS)
             // ========================================================
@@ -107,15 +135,52 @@ public class Main extends Application {
             // --- 3. NÚT THÊM XE MỚI ---
             Button btnSpawn = new Button("Spawn Xe Mới");
             btnSpawn.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8px 12px; -fx-background-radius: 6px; -fx-font-size: 12px; -fx-cursor: hand;");
-            
+            Button btnToggleDriver =
+                    new Button("Đổi Driver");
+
+
             btnSpawn.setOnAction(e -> {
                 // GỌI HÀM SINH XE CỦA BẠN Ở ĐÂY
                 System.out.println("Đã click nút Spawn!");
                 canvas.requestFocus();
             });
+            btnToggleDriver.setStyle(
+            "-fx-background-color:#9b59b6;"
+            + "-fx-text-fill:white;"
+            + "-fx-font-weight:bold;"
+            + "-fx-padding:8 12;"
+            + "-fx-background-radius:6;");
+            btnToggleDriver.setOnAction(e -> {
 
+                Vehicles selected =
+                        vehicleList.getSelectionModel()
+                                   .getSelectedItem();
+
+                if (selected != null) {
+
+                    selected.toggleDrivingMode();
+
+                    vehicleList.refresh();
+
+                    System.out.println(
+                            selected.getDisplayName()
+                            + " -> "
+                            + selected.getDriverMode());
+                }
+
+                canvas.requestFocus();
+            });
+            
             // Gói nhãn và 3 nút bấm vào VBox (Xếp dọc)
-            VBox uiContainer = new VBox(8, hint, btnToggleRender, btnToggleLight, btnSpawn); 
+            VBox uiContainer = new VBox(
+            	    8,
+            	    hint,
+            	    btnToggleRender,
+            	    btnToggleLight,
+            	    btnSpawn,
+            	    vehicleList,
+            	    btnToggleDriver
+            	);
             uiContainer.setMaxSize(VBox.USE_PREF_SIZE, VBox.USE_PREF_SIZE); 
             
             StackPane overlay = new StackPane(scrollPane, uiContainer);
@@ -148,7 +213,35 @@ public class Main extends Application {
             });
 
             controller.startSimulation();
+            new javafx.animation.AnimationTimer() {
 
+                @Override
+                public void handle(long now) {
+
+                    Vehicles selected =
+                            vehicleList.getSelectionModel()
+                                       .getSelectedItem();
+
+                    // update list theo xe còn tồn tại
+                    vehicleList.getItems().setAll(
+                            controller.getVehicles());
+
+                    // giữ selection nếu xe chưa bị xóa
+                    if (selected != null &&
+                        controller.getVehicles()
+                                  .contains(selected)) {
+
+                        vehicleList.getSelectionModel()
+                                   .select(selected);
+                    }
+                    else {
+                        vehicleList.getSelectionModel()
+                                   .clearSelection();
+                    }
+
+                    vehicleList.refresh();
+                }
+            }.start();
             primaryStage.setScene(scene);
             primaryStage.show();
 
