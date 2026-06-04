@@ -2,14 +2,17 @@
 package application;
 
 public class TrafficLights {
-    private int currentState;       // 0=GREEN, 1=YELLOW, 2=RED
+    private int currentState;       
     private int greenDuration;      
     private int yellowDuration;     
     private int redDuration;        
     private int ticksInState;       
     
-    // Yêu cầu mới: Loại đèn đếm ngược
     private LightDisplayStrategy displayStrategy;
+
+    // 🔥 CÁC BIẾN ĐIỀU KHIỂN ĐỒNG BỘ
+    private boolean isSynced = false;
+    private int syncedRemainingSeconds = 0;
 
     public TrafficLights(int greenDuration, int yellowDuration, int redDuration, int startState, LightDisplayStrategy displayStrategy) {
         this.greenDuration = greenDuration;
@@ -20,7 +23,17 @@ public class TrafficLights {
         this.ticksInState = 0;
     }
 
+    // Nhận lệnh từ Junction
+    public void setSyncedState(int state, int remainingSeconds) {
+        this.isSynced = true;
+        this.currentState = state;
+        this.syncedRemainingSeconds = remainingSeconds;
+    }
+
     public void tick() {
+        if (isSynced) return; // Nếu đang trong chế độ đồng bộ thì cấm tự đếm số!
+        
+        // ... (Logic cũ giữ nguyên nếu cần dùng ngoài ngã tư)
         ticksInState++;
         switch (currentState) {
             case LightConstants.GREEN:
@@ -44,17 +57,15 @@ public class TrafficLights {
         return currentState;
     }
 
-    // =========================================================
-    // --- MỚI THÊM: Setter để Controller đổi chiến thuật hiển thị ---
-    // =========================================================
     public void setDisplayStrategy(LightDisplayStrategy displayStrategy) {
         this.displayStrategy = displayStrategy;
     }
 
-    // --- CÁC HÀM HỖ TRỢ LẤY DỮ LIỆU ---
-
-    // Tính thời gian còn lại của đèn hiện tại
     public int getRemainingSeconds() {
+        if (isSynced) {
+            return syncedRemainingSeconds; // Luôn trả về số giây chính xác tuyệt đối do ngã tư cấp
+        }
+        
         switch (currentState) {
             case LightConstants.GREEN: return greenDuration - ticksInState;
             case LightConstants.YELLOW: return yellowDuration - ticksInState;
@@ -63,10 +74,8 @@ public class TrafficLights {
         }
     }
 
-    // Nhờ Strategy quyết định xem có xuất ra chữ số đếm ngược không
     public String getDisplayText() {
         if (displayStrategy != null) {
-            // ĐÃ SỬA: Gọi đúng tên hàm getDisplayText của Interface và truyền vào 2 tham số
             return displayStrategy.getDisplayText(this.currentState, getRemainingSeconds());
         }
         return "";

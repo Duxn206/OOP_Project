@@ -170,7 +170,7 @@ public abstract class Vehicles {
         return "NORMAL";
     }
     public boolean isExpired() {
-        return (System.currentTimeMillis() - spawnTime) >= 30000;
+        return (System.currentTimeMillis() - spawnTime) >= 300000;
     }
     public void toggleDrivingMode() {
 

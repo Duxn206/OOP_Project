@@ -10,7 +10,6 @@ public class SoundManager {
 
     // Hàm này phải được gọi DUY NHẤT 1 LẦN khi vừa bật app
     public static void loadAllSounds() {
-        System.out.println("=== BẮT ĐẦU NẠP TÀI NGUYÊN ÂM THANH CHUẨN ===");
         
         String[][] soundFiles = {
             {"Car", "car_engine.wav"},
@@ -37,7 +36,6 @@ public class SoundManager {
                     clip.setCycleCount(AudioClip.INDEFINITE);
                     
                     soundMap.put(vehicleType, clip);
-                    System.out.println("-> Nạp thành công: " + vehicleType);
                 } else {
                     System.out.println("-> [THẤT BẠI] Không tìm thấy file trong bộ cài: /sounds/" + fileName);
                 }
@@ -45,7 +43,6 @@ public class SoundManager {
                 System.out.println("-> [LỖI] File " + fileName + " lỗi định dạng: " + e.getMessage());
             }
         }
-        System.out.println("=== HOÀN TẤT NẠP ÂM THANH ===");
     }
  // Thêm hàm này vào cuối file SoundManager.java, trước dấu } đóng class
     public static AudioClip getSound(String vehicleType) {

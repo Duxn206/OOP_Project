@@ -74,15 +74,12 @@ public class CityMap {
         // =====================================================================
         // 3. RẢI VẬT TRANG TRÍ (ĐÃ THÊM BỘ LỌC CHỐNG ĐÈ ĐƯỜNG)
         // =====================================================================
-        
-        // 3.1. Đặt biển bùng binh
         for (Junction j : junctions) {
             if (!(j instanceof Corner)) { 
                 decorations.add(new Decoration(j.getX(), j.getY(), "RoundaboutAsset"));
             }
         }
 
-        // 3.2. Trồng cây 2 bên đường (Tránh mọc đè vào ngã tư)
         for (RoadSegment seg : roadSegments) {
             double x1 = seg.getStartX(); double y1 = seg.getStartY();
             double x2 = seg.getEndX();   double y2 = seg.getEndY();
@@ -106,7 +103,6 @@ public class CityMap {
                 double tX2 = cx - nx * sidewalkOffset;
                 double tY2 = cy - ny * sidewalkOffset;
 
-                // Chỉ cắm cây nếu tọa độ đó an toàn (cách tâm đường 80px, cách ngã tư 120px)
                 if (isSafeLocation(tX1, tY1, 80, 120)) {
                     decorations.add(new Decoration(tX1, tY1, "Tree"));
                 }
@@ -116,7 +112,6 @@ public class CityMap {
             }
         }
 
-        // 3.3. Quy hoạch nhà cửa (Tránh mọc đè vào đường chéo)
         buildZone(1300, 2200, 1300, 2200, 250); 
         buildZone(1300, 2200, 500, 750, 250);   
         buildZone(1300, 2200, 2750, 3250, 250); 
@@ -130,13 +125,11 @@ public class CityMap {
     }
     
     // =====================================================================
-    // 4. CÁC HÀM TIỆN ÍCH QUY HOẠCH & XỬ LÝ VA CHẠM
+    // 4. QUY HOẠCH & XỬ LÝ VA CHẠM
     // =====================================================================
-    
     private void buildZone(int startX, int endX, int startY, int endY, int step) {
         for (int bx = startX; bx <= endX; bx += step) {
             for (int by = startY; by <= endY; by += step) {
-                // Kiểm tra khoảng cách an toàn: Cách trục đường 110px, cách ngã tư 150px
                 if (isSafeLocation(bx, by, 110, 150)) {
                     int rand = (int) (Math.random() * 3);
                     String bType = "Building1";
@@ -149,11 +142,7 @@ public class CityMap {
         }
     }
 
-    /**
-     * Thuật toán kiểm tra tọa độ an toàn: Đảm bảo điểm (x,y) không đè lên đường hay ngã tư.
-     */
     private boolean isSafeLocation(double x, double y, double safeRoadDist, double safeJuncDist) {
-        // 1. Quét va chạm với các ngã tư (Junctions)
         for (Junction j : junctions) {
             double dx = x - j.getX();
             double dy = y - j.getY();
@@ -162,7 +151,6 @@ public class CityMap {
             }
         }
 
-        // 2. Quét va chạm với các đoạn đường (RoadSegments) bằng chiếu vector
         for (RoadSegment seg : roadSegments) {
             double x1 = seg.getStartX(); double y1 = seg.getStartY();
             double x2 = seg.getEndX();   double y2 = seg.getEndY();
@@ -170,12 +158,10 @@ public class CityMap {
             double l2 = Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2);
             if (l2 == 0) continue;
 
-            // Tính điểm hình chiếu của vật thể lên trục đường
             double t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / l2));
             double projX = x1 + t * (x2 - x1);
             double projY = y1 + t * (y2 - y1);
 
-            // Tính khoảng cách từ vật thể đến trục đường
             double distanceToRoadAxis = Math.sqrt(Math.pow(x - projX, 2) + Math.pow(y - projY, 2));
             
             if (distanceToRoadAxis < safeRoadDist) {
@@ -186,38 +172,16 @@ public class CityMap {
     }
     
     // =====================================================================
-    // 5. HỆ THỐNG ĐÈN GIAO THÔNG (GIỮ NGUYÊN BẢN)
+    // 5. CẬP NHẬT ĐÈN GIAO THÔNG (SẠCH SẼ - KHÔNG HACK ĐỒNG HỒ)
     // =====================================================================
     public void updateLights(long now) {
+        // Cập nhật mỗi giây 1 lần
         if (now - lastLightUpdateTime >= 1_000_000_000L) {
             for (Junction j : junctions) {
                 j.updateLights(); 
-                if (j instanceof Crossroad) {
-                    syncOpposite(j.getLights());
-                }
+                // 🔥 Đã xóa cái hàm syncOpposite tàn phá đồng hồ đi rồi!
             }
             lastLightUpdateTime = now;
-        }
-    }
-
-    private void syncOpposite(List<TrafficLights> lights) {
-        if (lights == null || lights.size() < 4) return;
-        mirrorState(lights.get(0), lights.get(1)); 
-        invertState(lights.get(0), lights.get(2)); 
-        mirrorState(lights.get(2), lights.get(3)); 
-    }
-
-    private void mirrorState(TrafficLights src, TrafficLights dst) {
-        while (dst.getCurrentState() != src.getCurrentState()) {
-            dst.switchColor();
-        }
-    }
-
-    private void invertState(TrafficLights src, TrafficLights dst) {
-        int target = (src.getCurrentState() == LightConstants.GREEN)
-                ? LightConstants.RED : LightConstants.GREEN;
-        while (dst.getCurrentState() != target) {
-            dst.switchColor();
         }
     }
 
