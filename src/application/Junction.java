@@ -18,7 +18,12 @@ public abstract class Junction {
     // 🔥 CÁC BIẾN QUẢN LÝ MASTER CLOCK CHO NGÃ TƯ
     protected int masterTick = 0;
     protected int[] lightPhases; // Lưu trữ Phe của từng đèn (0: Ngang, 1: Dọc)
+ // 🔥 THÊM ĐOẠN NÀY VÀO CUỐI FILE JUNCTION.JAVA
+    protected String facilityName = null;
 
+    public String getFacilityName() { return facilityName; }
+    public void setFacilityName(String facilityName) { this.facilityName = facilityName; }
+    
     public Junction(double x, double y, int armCount, double startAngle, double roadWidth) {
         this.x = x;
         this.y = y;

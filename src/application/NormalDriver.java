@@ -14,7 +14,6 @@ public class NormalDriver implements DrivingStrategy {
         return j.getArmCount() >= 5 || j.getClass().getSimpleName().toLowerCase().contains("roundabout");
     }
 
-    // 🔥 HÀM MỚI: AI cũng phải biết nhận diện xe nào đang ở trên cầu, xe nào dưới đất
     protected boolean isVehicleOnOverpass(Vehicles v) {
         Junction start = v.getStartJunction();
         Junction end = v.getTargetJunction();
@@ -23,13 +22,47 @@ public class NormalDriver implements DrivingStrategy {
         return isHorizontalOverpass && v.x >= 3300 && v.x <= 3700;
     }
 
+// File: NormalDriver.java (Copy đè 2 hàm này)
+
     @Override
     public void updateBehavior(Vehicles v, CityMap cityMap, List<Vehicles> allVehicles) {
-        if (v.getTargetJunction() == null) return;
+        if (v.getTargetJunction() == null || v.isFinished) return;
+        
+        // ====================================================
+        // 🔥 LOGIC MỚI GỌN NHẸ: Đủ 15s + Lướt qua Cơ sở (ĐÚNG CHIỀU) là biến mất
+        // ====================================================
+        if (System.currentTimeMillis() - v.getSpawnTime() >= 15000) {
+            for (CityMap.Facility f : cityMap.getFacilities()) {
+                // Kiểm tra xem xe có đang ở gần điểm Facility không (bán kính 100px)
+                if (Math.hypot(v.x - f.x, v.y - f.y) < 100) {
+                    // Kiểm tra ĐÚNG CHIỀU (Đích đến của xe phải trùng với hướng đích của Facility)
+                    if (v.getTargetJunction() == f.to) {
+                        v.isFinished = true;      // Đánh dấu xóa
+                        v.x = -9999; v.y = -9999; // Dấu xác xe ra khỏi map ngay lập tức
+                        return;                   // Dừng chạy logic
+                    }
+                }
+            }
+        }
         
         keepOnTrack(v);
         handleCommonRouting(v, cityMap); 
         handleTrafficAndTrafficJams(v, cityMap, allVehicles);
+    }
+
+    protected void handleCommonRouting(Vehicles v, CityMap cityMap) {
+        Junction target = v.getTargetJunction();
+        double distToTarget = Math.hypot(v.x - target.getX(), v.y - target.getY());
+        double triggerRadius = isJunctionRoundabout(target) ? (target.getJunctionRadius() * 1.4) : (target.getJunctionRadius() * 0.8);
+
+        // Bỏ qua mọi việc đếm ngã tư, tới ngã tư là lượn tìm đường mới luôn!
+        if (distToTarget < triggerRadius) {
+            pickNextRoad(v, cityMap); 
+            if (isJunctionRoundabout(v.getStartJunction())) {
+                v.setInRoundabout(true);
+            }
+            this.laneMultiplier = 1.0; 
+        }
     }
 
     protected void keepOnTrack(Vehicles v) {
@@ -54,10 +87,8 @@ public class NormalDriver implements DrivingStrategy {
                 v.setInRoundabout(false); 
             } else {
                 currentAngle -= 0.035; 
-                
                 double idealX = centerX + radius * Math.cos(currentAngle);
                 double idealY = centerY + radius * Math.sin(currentAngle);
-                
                 v.x += (idealX - v.x) * 0.18; 
                 v.y += (idealY - v.y) * 0.18;
                 
@@ -112,25 +143,7 @@ public class NormalDriver implements DrivingStrategy {
         v.setAngle(current + diff * lerpFactor);
     }
 
-    protected void handleCommonRouting(Vehicles v, CityMap cityMap) {
-        Junction target = v.getTargetJunction();
-        double distToTarget = Math.hypot(v.x - target.getX(), v.y - target.getY());
-        double triggerRadius = isJunctionRoundabout(target) ? (target.getJunctionRadius() * 1.4) : (target.getJunctionRadius() * 0.8);
 
-        if (distToTarget < triggerRadius) {
-            v.junctionsPassed++;
-            if (v.junctionsPassed >= v.junctionLimit) {
-                v.isFinished = true; 
-                v.setSpeed(0);
-            } else {
-                pickNextRoad(v, cityMap); 
-                if (isJunctionRoundabout(v.getStartJunction())) {
-                    v.setInRoundabout(true);
-                }
-                this.laneMultiplier = 1.0; 
-            }
-        }
-    }
 
     protected TrafficLights getCorrectTrafficLight(Vehicles v, Junction junction) {
         if (junction == null || junction.getLights() == null || junction.getLights().isEmpty()) return null;
@@ -181,7 +194,6 @@ public class NormalDriver implements DrivingStrategy {
         }
     }
 
-    // 🔥 ĐÃ FIX: Hủy bỏ quét Radar đối với xe ở tầng Z khác nhau!
     protected boolean checkObstacleAhead(Vehicles v, List<Vehicles> allVehicles, double lookAhead, double radius) {
         double vxNormal = Math.cos(Math.toRadians(v.getAngle()));
         double vyNormal = Math.sin(Math.toRadians(v.getAngle()));
@@ -189,7 +201,6 @@ public class NormalDriver implements DrivingStrategy {
 
         for (Vehicles other : allVehicles) {
             if (v == other) continue;
-            // Nếu 1 xe trên cầu, 1 xe dưới hầm -> Bỏ qua coi như không có vật cản
             if (vOnOverpass != isVehicleOnOverpass(other)) continue; 
 
             double vecX = other.x - v.x; double vecY = other.y - v.y;
@@ -208,15 +219,25 @@ public class NormalDriver implements DrivingStrategy {
     protected void pickNextRoad(Vehicles v, CityMap map) {
         Junction current = v.getTargetJunction();
         List<Junction> nextOptions = new ArrayList<>();
+        
         for (RoadSegment seg : map.getRoadSegments()) {
             if (seg.getStartJunction() == current && seg.getEndJunction() != v.getStartJunction()) nextOptions.add(seg.getEndJunction());
             else if (seg.getEndJunction() == current && seg.getStartJunction() != v.getStartJunction()) nextOptions.add(seg.getStartJunction());
         }
+        
+        if (nextOptions.isEmpty()) {
+            for (RoadSegment seg : map.getRoadSegments()) {
+                if (seg.getStartJunction() == current) nextOptions.add(seg.getEndJunction());
+                else if (seg.getEndJunction() == current) nextOptions.add(seg.getStartJunction());
+            }
+        }
+
         if (!nextOptions.isEmpty()) {
             Junction next = nextOptions.get(rand.nextInt(nextOptions.size()));
-            v.setStartJunction(current); v.setTargetJunction(next);
+            v.setStartJunction(current); 
+            v.setTargetJunction(next);
         } else {
-            v.isFinished = true;
+            v.isParking = true; 
         }
     }
 }

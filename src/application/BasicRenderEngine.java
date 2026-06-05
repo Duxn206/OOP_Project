@@ -35,14 +35,11 @@ public class BasicRenderEngine implements RenderEngine {
         return realConnectedCount >= 5 || j.getClass().getSimpleName().toLowerCase().contains("roundabout");
     }
 
-    // =====================================================================
-    // 🔥 ĐÃ FIX LỖI CẦU VƯỢT: Tách lớp bản đồ và xe cộ thành 2 tầng (Z-Index)
-    // =====================================================================
     @Override
     public void renderAll(CityMap cityMap, List<Vehicles> vehicles, Vehicles selectedVehicle) {
         clearScreen();
         
-        // 1. Vẽ nền cỏ dưới cùng
+        // 1. Vẽ nền cỏ
         gc.setFill(backgroundPaint);
         gc.fillRect(0, 0, 5000 * currentZoom, 4000 * currentZoom);
 
@@ -56,18 +53,13 @@ public class BasicRenderEngine implements RenderEngine {
             }
         }
 
-        // Phân loại xe cộ: 
-        // Chỉ những xe ngang tiến vào sát nút giao (X từ 3300 đến 3700) mới được bay lên cầu.
-        // Còn lại (như xe chờ đèn đỏ ở 2 đầu ngã tư) thì coi như đang đi mặt đất!
         List<Vehicles> groundVehicles = new ArrayList<>();
         List<Vehicles> overpassVehicles = new ArrayList<>();
-        
         for (Vehicles v : vehicles) {
             Junction start = v.getStartJunction();
             Junction end = v.getTargetJunction();
             boolean isHorizontalOverpassRoute = (start != null && end != null && start.getY() == 1000 && end.getY() == 1000 && Math.min(start.getX(), end.getX()) >= 2500);
             
-            // 🔥 ĐÃ FIX: Chỉ bay lên cầu khi đi vào tâm điểm giao cắt
             if (isHorizontalOverpassRoute && v.x >= 3300 && v.x <= 3700) {
                 overpassVehicles.add(v);
             } else {
@@ -75,7 +67,7 @@ public class BasicRenderEngine implements RenderEngine {
             }
         }
 
-        // 2. VẼ TẦNG 1: TẤT CẢ các con đường (Đảm bảo đường nối liền lạc với ngã tư)
+        // 2. VẼ TẦNG 1: TẤT CẢ các con đường
         if (cityMap.getRoadSegments() != null) {
             for (RoadSegment seg : cityMap.getRoadSegments()) { renderRoadSegment(seg, currentZoom); }
         }
@@ -83,11 +75,15 @@ public class BasicRenderEngine implements RenderEngine {
             for (Junction j : cityMap.getJunctions()) { renderJunction(j, currentZoom); }
         }
 
-        // 3. VẼ TẦNG 1: TẤT CẢ xe mặt đất (Kể cả xe dọc và xe ngang đang chờ đèn đỏ)
+        // 3. VẼ TẦNG 1: Xe mặt đất
         renderVehicles(groundVehicles, selectedVehicle);
 
+        // ========================================================
+        // 🔥 VẼ CỔNG CHÀO (ĐÃ ĐƯỢC TỌA ĐỘ HÓA TUYỆT ĐỐI)
+        // ========================================================
+        renderFacilitySigns(cityMap, currentZoom);
+
         // 4. VẼ TẦNG 2: "Bản vá" Cầu Vượt
-        // Dùng Clipping Mask (vùng từ X=3300 đến X=3700) để vẽ đè mặt cầu lên trên đầu các xe đang chạy dọc.
         gc.save();
         gc.beginPath();
         gc.rect(3300 * currentZoom, 0, 400 * currentZoom, 4000 * currentZoom);
@@ -95,30 +91,84 @@ public class BasicRenderEngine implements RenderEngine {
         for (RoadSegment seg : overpassRoads) { renderRoadSegment(seg, currentZoom); }
         gc.restore();
 
-        // 5. VẼ TẦNG 2: Chỉ vẽ những xe đang vượt cầu
+        // 5. VẼ TẦNG 2: Xe trên cầu
         renderVehicles(overpassVehicles, selectedVehicle);
     }
 
-    @Override
-    public void clearScreen() {
-        gc.clearRect(0, 0, 5000, 4000);
+    // ========================================================
+// 🔥 ĐÃ FIX: Bù trừ riêng cho các đường chéo để biển báo không bị cắn vạch
+    protected void renderFacilitySigns(CityMap cityMap, double scale) {
+        if (cityMap.getFacilities() == null) return;
+        
+        for (CityMap.Facility f : cityMap.getFacilities()) {
+            String fName = f.name;
+            
+            double dx = f.to.getX() - f.from.getX();
+            double dy = f.to.getY() - f.from.getY();
+            double len = Math.hypot(dx, dy);
+            if (len < 1.0) continue;
+            
+            double nx = -dy / len; 
+            double ny = dx / len;
+            double offsetDist = 180 * scale; 
+            
+            double drawX = (f.x * scale) + nx * offsetDist;
+            double drawY = (f.y * scale) + ny * offsetDist;
+
+            // ==========================================================
+            // 🛠️ TINH CHỈNH TỌA ĐỘ THỦ CÔNG CHO CÁC BÃI CỎ GÓC CHÉO
+            // ==========================================================
+            if (fName.equals("Sở Cảnh Sát")) {
+                drawX += 130 * scale; // Ép văng mạnh sang phải (vào giữa lòng tam giác)
+                drawY -= 80 * scale;  // Kéo dịch lên trên
+            }
+            else if (fName.equals("Khu Công Nghiệp")) {
+                drawX += 100 * scale; // Ép văng mạnh sang phải
+                drawY -= 50 * scale; 
+            }
+            else if (fName.equals("Khu Vui Chơi") || fName.equals("Bệnh Viện")) {
+                drawY -= 50 * scale;  // Kéo lên 1 chút cho cân đối vỉa hè
+            }
+
+            gc.setStroke(Color.WHITE);
+            gc.setLineWidth(3 * scale); 
+            
+            double boxWidth = 220 * scale;
+            double boxHeight = 45 * scale;
+            
+            gc.setFill(Color.rgb(0, 0, 0, 0.4));
+            gc.fillRect(drawX + 4*scale - boxWidth/2, drawY + 4*scale - boxHeight/2, boxWidth, boxHeight);
+            
+            if (fName.contains("Cảnh Sát")) gc.setFill(Color.web("#2980b9")); 
+            else if (fName.contains("Bệnh")) gc.setFill(Color.web("#c0392b")); 
+            else if (fName.contains("Dân Cư")) gc.setFill(Color.web("#27ae60")); 
+            else if (fName.contains("Công Nghiệp")) gc.setFill(Color.web("#f39c12")); 
+            else if (fName.contains("Vui Chơi")) gc.setFill(Color.web("#8e44ad")); 
+
+            gc.fillRect(drawX - boxWidth/2, drawY - boxHeight/2, boxWidth, boxHeight);
+            gc.strokeRect(drawX - boxWidth/2, drawY - boxHeight/2, boxWidth, boxHeight);
+            
+            gc.setFill(Color.WHITE);
+            gc.setFont(javafx.scene.text.Font.font("Arial", javafx.scene.text.FontWeight.BOLD, 22 * scale));
+            gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+            gc.fillText(fName, drawX, drawY + 10 * scale); 
+            gc.setTextAlign(javafx.scene.text.TextAlignment.LEFT); 
+        }
     }
 
     @Override
-    public void renderMap(CityMap cityMap) {
-        // Hàm này bị vô hiệu hóa vì logic đã chuyển lên renderAll để phân tầng
-    }
+    public void clearScreen() { gc.clearRect(0, 0, 5000, 4000); }
+
+    @Override
+    public void renderMap(CityMap cityMap) { }
 
     private void drawArrow(GraphicsContext gc, double cx, double cy, double dirX, double dirY, double size) {
         double p1x = cx + dirX * size;
         double p1y = cy + dirY * size;
-        
         double p2x = cx - dirX * (size / 2) - dirY * (size / 1.5);
         double p2y = cy - dirY * (size / 2) + dirX * (size / 1.5);
-        
         double p3x = cx - dirX * (size / 2) + dirY * (size / 1.5);
         double p3y = cy - dirY * (size / 2) - dirX * (size / 1.5);
-
         gc.fillPolygon(new double[]{p1x, p2x, p3x}, new double[]{p1y, p2y, p3y}, 3);
     }
 

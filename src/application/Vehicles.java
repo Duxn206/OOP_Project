@@ -16,6 +16,7 @@ public abstract class Vehicles {
     // --- BỘ NÃO ĐIỀU KHIỂN (STRATEGY PATTERN) ---
     public DrivingStrategy driverBrain; 
     public boolean isFinished = false; // Đã đến đích chưa?
+    public boolean isParking = false;
     public int junctionsPassed = 0;    // Số ngã tư đã đi qua
     public int junctionLimit;          // Quota ngã tư được phép đi
     public boolean wasRendered = false;
@@ -46,7 +47,10 @@ public abstract class Vehicles {
             }
         }
     }
-
+ // 🔥 THÊM HÀM NÀY VÀO CUỐI FILE VEHICLES.JAVA ĐỂ LẤY THỜI GIAN SINH XE
+    public long getSpawnTime() {
+        return this.spawnTime;
+    }
     public boolean isMuted() {
         return isMuted;
     }
@@ -169,9 +173,7 @@ public abstract class Vehicles {
 
         return "NORMAL";
     }
-    public boolean isExpired() {
-        return (System.currentTimeMillis() - spawnTime) >= 300000;
-    }
+
     public void toggleDrivingMode() {
 
         // Xe ưu tiên không cho đổi
