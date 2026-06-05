@@ -1,0 +1,515 @@
+// File: BasicRenderEngine.java
+package application.view;
+
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.Paint;
+import java.util.ArrayList;
+import java.util.List;
+
+import application.map.RoadSegment;
+import application.map.CityMap;
+import application.map.Junction;
+import application.map.Corner;
+import application.map.Crossroad;
+import application.map.TrafficLights;
+import application.map.CustomJunction;
+import application.map.LightConstants;
+import application.vehicle.Vehicles;
+import javafx.scene.shape.StrokeLineCap;
+
+public class BasicRenderEngine implements RenderEngine {
+    
+    protected GraphicsContext gc;
+    protected double currentZoom = 0.45; 
+
+    protected Paint backgroundPaint = Color.web("#2d5a1b"); 
+    protected Paint roadPaint = Color.web("#34495e");       
+
+    public BasicRenderEngine(GraphicsContext gc) {
+        this.gc = gc;
+    }
+
+    public void setZoom(double zoom) {
+        this.currentZoom = Math.max(0.20, Math.min(zoom, 2.50));
+    }
+     public double getCurrentZoom() {
+        return this.currentZoom;
+    }
+    protected boolean isJunctionRoundabout(Junction j) {
+        if (j == null) return false;
+        int realConnectedCount = 0;
+        if (j.getActiveArms() != null) {
+            for (boolean active : j.getActiveArms()) {
+                if (active) realConnectedCount++;
+            }
+        }
+        return realConnectedCount >= 5 || j.getClass().getSimpleName().toLowerCase().contains("roundabout");
+    }
+
+    @Override
+    public void renderAll(CityMap cityMap, List<Vehicles> vehicles, Vehicles selectedVehicle) {
+        clearScreen();
+        
+        // 1. Vẽ nền cỏ
+        gc.setFill(backgroundPaint);
+        gc.fillRect(0, 0, 5000 * currentZoom, 4000 * currentZoom);
+
+        // Lấy đoạn đường chứa cầu vượt
+        List<RoadSegment> overpassRoads = new ArrayList<>();
+        if (cityMap.getRoadSegments() != null) {
+            for (RoadSegment seg : cityMap.getRoadSegments()) {
+                if (seg.getStartY() == 1000 && seg.getEndY() == 1000 && Math.min(seg.getStartX(), seg.getEndX()) >= 2500) {
+                    overpassRoads.add(seg);
+                }
+            }
+        }
+
+        List<Vehicles> groundVehicles = new ArrayList<>();
+        List<Vehicles> overpassVehicles = new ArrayList<>();
+        for (Vehicles v : vehicles) {
+            Junction start = v.getStartJunction();
+            Junction end = v.getTargetJunction();
+            boolean isHorizontalOverpassRoute = (start != null && end != null && start.getY() == 1000 && end.getY() == 1000 && Math.min(start.getX(), end.getX()) >= 2500);
+            
+            if (isHorizontalOverpassRoute && v.x >= 3300 && v.x <= 3700) {
+                overpassVehicles.add(v);
+            } else {
+                groundVehicles.add(v);
+            }
+        }
+
+        // 2. VẼ TẦNG 1: TẤT CẢ các con đường
+        if (cityMap.getRoadSegments() != null) {
+            for (RoadSegment seg : cityMap.getRoadSegments()) { renderRoadSegment(seg, currentZoom); }
+        }
+        if (cityMap.getJunctions() != null) {
+            for (Junction j : cityMap.getJunctions()) { renderJunction(j, currentZoom); }
+        }
+        
+        // Vẽ ngõ nhánh siêu to
+        renderSideRoads(cityMap, currentZoom); 
+        
+        // 3. VẼ TẦNG 1: Xe mặt đất
+        renderVehicles(groundVehicles, selectedVehicle);
+
+        // 4. VẼ TẦNG 2: "Bản vá" Cầu Vượt
+        gc.save();
+        gc.beginPath();
+        gc.rect(3300 * currentZoom, 0, 400 * currentZoom, 4000 * currentZoom);
+        gc.clip();
+        for (RoadSegment seg : overpassRoads) { renderRoadSegment(seg, currentZoom); }
+        gc.restore();
+
+        // 5. VẼ TẦNG 2: Xe trên cầu
+        renderVehicles(overpassVehicles, selectedVehicle);
+    }
+
+    // =========================================================================
+// 🔥 ĐÃ FIX: Ngõ rộng 120px, tâm làn ở mức 30px
+    protected void renderSideRoads(CityMap cityMap, double scale) {
+        if (cityMap.getFacilities() == null) return;
+        
+        for (CityMap.Facility f : cityMap.getFacilities()) {
+            double bX = f.bX * scale; double bY = f.bY * scale;
+            double iX = f.iX * scale; double iY = f.iY * scale;
+            
+            double dx = iX - bX; double dy = iY - bY;
+            double len = Math.hypot(dx, dy);
+            if (len < 1.0) continue;
+
+            double ux = dx/len; double uy = dy/len;
+            double nx = -uy; double ny = ux;
+            
+            double trimMainRoad = 80 * scale; 
+            if (len <= trimMainRoad) continue;
+            
+            double endX = iX - ux * trimMainRoad;
+            double endY = iY - uy * trimMainRoad;
+
+            double roadW = 120 * scale;     // 🔥 Ngõ to 120px
+            
+            // 1. Vẽ mặt nhựa đường nhánh
+            gc.setStroke(roadPaint);
+            gc.setLineWidth(roadW); 
+            gc.strokeLine(bX, bY, endX, endY);
+
+            // 2. Vẽ Flare
+            double edgeTrim = 40 * scale; 
+            double edgeX = iX - ux * edgeTrim;
+            double edgeY = iY - uy * edgeTrim;
+            
+            gc.setFill(roadPaint);
+            double flareWidth = 260 * scale; // 🔥 Miệng loe 260px
+            
+            double p1x = endX + nx * (roadW/2); double p1y = endY + ny * (roadW/2);
+            double p2x = endX - nx * (roadW/2); double p2y = endY - ny * (roadW/2);
+            double p3x = edgeX - nx * (flareWidth/2); double p3y = edgeY - ny * (flareWidth/2);
+            double p4x = edgeX + nx * (flareWidth/2); double p4y = edgeY + ny * (flareWidth/2);
+            
+            gc.fillPolygon(new double[]{p1x, p2x, p3x, p4x}, new double[]{p1y, p2y, p3y, p4y}, 4);
+
+            // 3. Vạch vàng
+            gc.setStroke(Color.web("#f1c40f"));
+            gc.setLineWidth(3 * scale);
+            gc.strokeLine(bX, bY, endX, endY);
+
+            // 4. Mũi tên dời ra 30px
+            double midX = bX + ux * ((len - trimMainRoad)/2); 
+            double midY = bY + uy * ((len - trimMainRoad)/2);
+            double offset = 30 * scale; 
+
+            gc.setFill(Color.WHITE);
+            drawArrow(gc, midX + nx*offset, midY + ny*offset, ux, uy, 16*scale);
+            drawArrow(gc, midX - nx*offset, midY - ny*offset, -ux, -uy, 16*scale);
+
+            // 5. Biển Báo
+            String fName = f.name;
+            double boxWidth = 180 * scale;
+            double boxHeight = 35 * scale;
+            double drawX = bX - boxWidth/2;
+            double drawY = bY - boxHeight - 20*scale;
+
+            gc.setFill(Color.rgb(0, 0, 0, 0.4));
+            gc.fillRect(drawX + 4*scale, drawY + 4*scale, boxWidth, boxHeight);
+            
+            if (fName.contains("Cảnh Sát")) gc.setFill(Color.web("#2980b9")); 
+            else if (fName.contains("Bệnh")) gc.setFill(Color.web("#c0392b")); 
+            else if (fName.contains("Cứu Hỏa")) gc.setFill(Color.web("#e74c3c")); 
+            else if (fName.contains("Dân Cư")) gc.setFill(Color.web("#27ae60")); 
+            else if (fName.contains("Công Nghiệp")) gc.setFill(Color.web("#f39c12")); 
+            else if (fName.contains("Vui Chơi")) gc.setFill(Color.web("#8e44ad")); 
+
+            gc.setStroke(Color.WHITE);
+            gc.setLineWidth(2 * scale); 
+            gc.fillRect(drawX, drawY, boxWidth, boxHeight);
+            gc.strokeRect(drawX, drawY, boxWidth, boxHeight);
+            
+            gc.setFill(Color.WHITE);
+            gc.setFont(javafx.scene.text.Font.font("Arial", javafx.scene.text.FontWeight.BOLD, 18 * scale));
+            gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+            gc.fillText(fName, bX, drawY + 24 * scale); 
+            gc.setTextAlign(javafx.scene.text.TextAlignment.LEFT); 
+        }
+    }
+
+    @Override
+    public void clearScreen() { gc.clearRect(0, 0, 5000, 4000); }
+
+    @Override
+    public void renderMap(CityMap cityMap) { }
+
+    private void drawArrow(GraphicsContext gc, double cx, double cy, double dirX, double dirY, double size) {
+        double p1x = cx + dirX * size;
+        double p1y = cy + dirY * size;
+        double p2x = cx - dirX * (size / 2) - dirY * (size / 1.5);
+        double p2y = cy - dirY * (size / 2) + dirX * (size / 1.5);
+        double p3x = cx - dirX * (size / 2) + dirY * (size / 1.5);
+        double p3y = cy - dirY * (size / 2) - dirX * (size / 1.5);
+        gc.fillPolygon(new double[]{p1x, p2x, p3x}, new double[]{p1y, p2y, p3y}, 3);
+    }
+
+    protected void renderRoadSegment(RoadSegment seg, double scale) {
+        double x1 = seg.getStartX(); double y1 = seg.getStartY();
+        double x2 = seg.getEndX();   double y2 = seg.getEndY();
+        
+        double len = Math.hypot(x2 - x1, y2 - y1);
+        if (len < 1.0) return;
+
+        double trimStart = (seg.getStartJunction() instanceof Corner || isJunctionRoundabout(seg.getStartJunction())) 
+                            ? seg.getStartJunction().getJunctionRadius() : 0;
+                            
+        double trimEnd   = (seg.getEndJunction() instanceof Corner || isJunctionRoundabout(seg.getEndJunction())) 
+                            ? seg.getEndJunction().getJunctionRadius() : 0;
+
+        double ux = (x2 - x1) / len; double uy = (y2 - y1) / len;
+        double sx = x1 + ux * trimStart; double sy = y1 + uy * trimStart;
+        double ex = x2 - ux * trimEnd;   double ey = y2 - uy * trimEnd;
+
+        double half = (seg.getWidth() * scale) / 2.0;
+        double nx = -uy; double ny =  ux;
+
+        double[] px = { sx * scale + nx * half, ex * scale + nx * half, ex * scale - nx * half, sx * scale - nx * half };
+        double[] py = { sy * scale + ny * half, ey * scale + ny * half, ey * scale - ny * half, sy * scale - ny * half };
+
+        gc.setFill(roadPaint);
+        gc.fillPolygon(px, py, 4);
+
+        double laneBufferStart = (seg.getStartJunction() instanceof Corner) ? 0.0 : 15.0;
+        double laneBufferEnd = (seg.getEndJunction() instanceof Corner) ? 0.0 : 15.0;
+        double laneStart = trimStart + laneBufferStart;
+        double laneEnd = len - trimEnd - laneBufferEnd;
+        
+        if (laneStart < laneEnd) {
+            double lsx = x1 + ux * laneStart; double lsy = y1 + uy * laneStart;
+            double lex = x1 + ux * laneEnd;   double ley = y1 + uy * laneEnd;
+
+            gc.setStroke(Color.WHITE);
+            gc.setLineWidth(Math.max(0.8, 1.5 * scale));
+            gc.setLineDashes(25 * scale, 25 * scale);
+            double laneStep = (seg.getWidth() * scale) / 6.0; 
+            
+            for (int i = 1; i <= 2; i++) {
+                double offset = i * laneStep;
+                gc.strokeLine(lsx * scale + nx * offset, lsy * scale + ny * offset, lex * scale + nx * offset, ley * scale + ny * offset);
+                gc.strokeLine(lsx * scale - nx * offset, lsy * scale - ny * offset, lex * scale - nx * offset, ley * scale - ny * offset);
+            }
+
+            gc.setLineDashes(0);
+            gc.setStroke(Color.web("#f1c40f"));
+            gc.setLineWidth(Math.max(1.2, 2.5 * scale));
+            double doubleLineGap = 2.5 * scale;
+            
+            gc.strokeLine(lsx * scale + nx * doubleLineGap, lsy * scale + ny * doubleLineGap, lex * scale + nx * doubleLineGap, ley * scale + ny * doubleLineGap);
+            gc.strokeLine(lsx * scale - nx * doubleLineGap, lsy * scale - ny * doubleLineGap, lex * scale - nx * doubleLineGap, ley * scale - ny * doubleLineGap);
+            
+            double midX = (lsx + lex) / 2.0 * scale;
+            double midY = (lsy + ley) / 2.0 * scale;
+            double arrowOffset = (seg.getWidth() * scale) / 4.0;
+            double arrowSize = 15 * scale;
+
+            gc.setFill(Color.WHITE);
+            drawArrow(gc, midX + nx * arrowOffset, midY + ny * arrowOffset, ux, uy, arrowSize);
+            drawArrow(gc, midX - nx * arrowOffset, midY - ny * arrowOffset, -ux, -uy, arrowSize);
+        }
+        gc.setLineDashes(0);
+    }
+
+    protected void renderJunction(Junction j, double scale) {
+        double sw = j.getRoadWidth() * scale;
+        double half = sw / 2;
+        double cx = j.getX() * scale; double cy = j.getY() * scale;
+        
+        if (j instanceof Corner) {
+            Corner c = (Corner) j;
+            double a1 = Math.toRadians(c.getAngle1());
+            double a2 = Math.toRadians(c.getAngle2());
+            double r = j.getJunctionRadius() * scale;
+
+            double p1x = cx + r * Math.cos(a1); double p1y = cy + r * Math.sin(a1);
+            double p2x = cx + r * Math.cos(a2); double p2y = cy + r * Math.sin(a2);
+
+            gc.setStroke(roadPaint);
+            gc.setLineWidth(sw);
+            gc.setLineCap(StrokeLineCap.BUTT);
+            gc.beginPath();
+            gc.moveTo(p1x, p1y);
+            gc.quadraticCurveTo(cx, cy, p2x, p2y); 
+            gc.stroke();
+            return; 
+        }
+
+        boolean isRoundabout = isJunctionRoundabout(j);
+        boolean isCrossroad = j instanceof Crossroad;
+
+        if (isRoundabout) {
+            double coreRadius = j.getJunctionRadius() * scale;
+            double coreSize = coreRadius * 2;
+            
+            gc.setFill(roadPaint);
+            gc.fillOval(cx - coreRadius, cy - coreRadius, coreSize, coreSize);
+            
+            double islandRadius = coreRadius * 0.60;
+            double islandSize = islandRadius * 2;
+            gc.setFill(Color.web("#225522")); 
+            gc.fillOval(cx - islandRadius, cy - islandRadius, islandSize, islandSize);
+
+            gc.setStroke(Color.WHITE);
+            gc.setLineWidth(1.5 * scale);
+            gc.strokeOval(cx - islandRadius, cy - islandRadius, islandSize, islandSize);
+            
+            double laneRadius = coreRadius * 0.80; 
+            gc.setStroke(Color.WHITE);
+            gc.setLineWidth(1.5 * scale); 
+            gc.setLineDashes(15 * scale, 15 * scale); 
+            gc.strokeOval(cx - laneRadius, cy - laneRadius, laneRadius * 2, laneRadius * 2);
+            gc.setLineDashes(null); 
+            
+        } else if (isCrossroad) {
+            gc.setFill(roadPaint);
+            gc.fillRect(cx - half, cy - half, sw, sw);
+        } else {
+            gc.setFill(roadPaint);
+            double jointRadius = half * 1.15; 
+            gc.fillOval(cx - jointRadius, cy - jointRadius, jointRadius * 2, jointRadius * 2);
+        }
+        
+        double angleStep = 360.0 / j.getArmCount();
+        boolean[] activeArms = j.getActiveArms();
+        List<TrafficLights> lights = j.getLights();
+
+        for (int i = 0; i < j.getArmCount(); i++) {
+            if (!activeArms[i]) continue;
+            
+            double angleDeg = (j instanceof CustomJunction) ? ((CustomJunction) j).getSpecificAngles()[i] : (j.getStartAngle() + i * angleStep);
+            
+            gc.save();
+            gc.translate(cx, cy);
+            gc.rotate(angleDeg); 
+            
+            gc.setStroke(Color.WHITE);
+            double zebraLen = 18 * scale; 
+            
+            double offset;
+            if (isRoundabout) offset = j.getJunctionRadius() * scale * 1.02;
+            else if (isCrossroad) offset = half * 1.05;
+            else offset = half * 1.25; 
+            
+            double stopLine = offset + zebraLen + 8 * scale;
+            gc.setLineWidth(Math.max(2.5, 8.0 * scale));
+
+            int stripsPerGroup = 3; 
+            double groupGap = 15.0 * scale; 
+            double groupWidth = (half - groupGap / 2.0); 
+            double stepPerStrip = groupWidth / stripsPerGroup;
+
+            for (int k = 0; k < stripsPerGroup; k++) {
+                double t = -half + (k + 0.5) * stepPerStrip; gc.strokeLine(offset, t, offset + zebraLen, t);
+            }
+            for (int k = 0; k < stripsPerGroup; k++) {
+                double t = groupGap / 2.0 + (k + 0.5) * stepPerStrip; gc.strokeLine(offset, t, offset + zebraLen, t);
+            }
+
+            gc.setLineWidth(Math.max(2.0, 5.0 * scale));
+            gc.strokeLine(stopLine, -half, stopLine, half);
+            gc.restore();
+
+            if (lights != null && lights.size() > i) {
+                double armRad = Math.toRadians(angleDeg);
+                
+                double distToLight;
+                if (isRoundabout) distToLight = j.getJunctionRadius() * scale + 25 * scale;
+                else if (isCrossroad) distToLight = half * 1.05 + 25 * scale;
+                else distToLight = half * 1.25 + 25 * scale;
+
+                double bx = cx + distToLight * Math.cos(armRad);
+                double by = cy + distToLight * Math.sin(armRad);
+
+                double rightRad = Math.toRadians(angleDeg - 90);
+                double laneOffset = (j.getRoadWidth() / 2.0 + 10) * scale;
+                double lx = bx + laneOffset * Math.cos(rightRad);
+                double ly = by + laneOffset * Math.sin(rightRad);
+
+                renderTrafficLightGantry(lights.get(i), lx, ly, scale, angleDeg + 90, j.getRoadWidth());
+            }
+        }
+    }
+
+    @Override
+    public void renderVehicles(List<Vehicles> vehicles, Vehicles selectedVehicle) {
+        double scale = currentZoom;
+        for (Vehicles v : vehicles) { v.wasRendered = false; }
+        for (Vehicles v : vehicles) {
+            double screenX = v.x * scale;
+            double screenY = v.y * scale;
+
+            if (screenX < 0 || screenX > 5000 * scale || screenY < 0 || screenY > 4000 * scale) { continue; }
+            v.wasRendered = true;
+
+            gc.save();
+            double centerX = v.x * scale;
+            double centerY = v.y * scale;
+            gc.translate(centerX, centerY);
+            gc.rotate(v.getAngle()); 
+
+            if (v.isNewlySpawned()) {
+                double alpha = (Math.sin(System.currentTimeMillis() / 100.0) + 1.0) / 2.0; 
+                gc.setGlobalAlpha(alpha); 
+                gc.setStroke(Color.CYAN); 
+                gc.setLineWidth(3 * scale);
+                double haloSize = Math.max(v.width, v.height) * scale + (15 * scale); 
+                gc.strokeOval(-haloSize / 2, -haloSize / 2, haloSize, haloSize);
+                gc.setGlobalAlpha(1.0); 
+            }
+
+            switch (v.getType()) {
+                case "Car": gc.setFill(Color.GREEN); break;
+                case "Ambulance": gc.setFill(Color.WHITE); break;
+                case "Bus": gc.setFill(Color.ORANGE); break;
+                case "MotorBike": gc.setFill(Color.YELLOW); break; 
+                case "FireTruck": gc.setFill(Color.FIREBRICK); break; 
+                case "PoliceCar": gc.setFill(Color.DARKBLUE); break; 
+                default: gc.setFill(Color.GRAY);
+            }
+
+            gc.fillRect(-v.width * scale / 2, -v.height * scale / 2, v.width * scale, v.height * scale);
+            gc.setFill(Color.LIGHTBLUE);
+            gc.fillRect(v.width * scale / 6, -v.height * scale / 2, v.width * scale / 3, v.height * scale);
+            
+            if (v.isEmergency) {
+                if (v.getType().equals("PoliceCar")) {
+                    if (System.currentTimeMillis() % 400 < 200) gc.setFill(Color.RED);
+                    else gc.setFill(Color.BLUE);
+                } else if (v.getType().equals("FireTruck")) {
+                    if (System.currentTimeMillis() % 400 < 200) gc.setFill(Color.RED);
+                    else gc.setFill(Color.YELLOW);
+                } else {
+                    if (System.currentTimeMillis() % 400 < 200) gc.setFill(Color.RED);
+                    else gc.setFill(Color.WHITE);
+                }
+                gc.fillRect(-5 * scale, -5 * scale, 10 * scale, 10 * scale); 
+            }
+            gc.restore(); 
+            
+            if (v == selectedVehicle) {
+                double alpha = (Math.sin(System.currentTimeMillis() / 200.0) + 1) / 2.0;
+                gc.setGlobalAlpha(0.5 + 0.5 * alpha);
+                gc.setStroke(Color.LIME);
+                gc.setLineWidth(12 * scale);
+                double radius = Math.max(v.width, v.height) * scale + 20;
+
+                gc.strokeOval((v.x * scale) - radius / 2, (v.y * scale) - radius / 2, radius, radius);
+                gc.setGlobalAlpha(1.0);
+            }
+            
+            double textX = v.x * scale;
+            double textY = (v.y * scale) - 12;
+
+            gc.setFill(Color.WHITE);
+            gc.setStroke(Color.WHITE);
+            gc.setLineWidth(0.7);
+            gc.setFont(javafx.scene.text.Font.font(30 * scale));
+
+            String label = "#" + v.getVehicleId() + " " + v.getType();
+            gc.strokeText(label, textX, textY);
+            gc.fillText(label, textX, textY);
+        }
+    }
+
+    protected void renderTrafficLightGantry(TrafficLights light, double x, double y, double scale, double rotation, double roadWidth) {
+        gc.save();
+        gc.translate(x, y);
+        gc.rotate(rotation);
+        
+        double poleHeight = 80 * scale; double poleWidth = 8 * scale;
+        double beamLength = roadWidth * scale * 0.9; double beamWidth = 6 * scale;
+        double lightSize = 12 * scale;
+        
+        gc.setFill(Color.web("#34495e"));
+        gc.fillRect(-poleWidth / 2, -poleHeight, poleWidth, poleHeight);
+        gc.fillRect(-beamLength / 2, -poleHeight - beamWidth, beamLength, beamWidth);
+        
+        double spacing = beamLength / 4.0;
+        double lightY = -poleHeight - beamWidth - lightSize - 5 * scale;
+        int state = light.getCurrentState();
+        
+        gc.setFill(state == LightConstants.RED ? Color.RED : Color.web("#555"));
+        gc.fillOval(-spacing - lightSize / 2, lightY, lightSize, lightSize);
+        gc.setFill(state == LightConstants.YELLOW ? Color.YELLOW : Color.web("#555"));
+        gc.fillOval(-lightSize / 2, lightY, lightSize, lightSize);
+        gc.setFill(state == LightConstants.GREEN ? Color.LIME : Color.web("#555"));
+        gc.fillOval(spacing - lightSize / 2, lightY, lightSize, lightSize);
+        
+        String countText = light.getDisplayText();
+        if (!countText.isEmpty()) {
+            gc.save();
+            gc.translate(0, lightY - 12 * scale);
+            gc.rotate(-rotation); 
+            gc.setFill(Color.WHITE);
+            gc.setFont(javafx.scene.text.Font.font("Arial", 26 * scale));
+            gc.fillText(countText, -6 * scale, 0);
+            gc.restore();
+        } 
+        gc.restore();
+    }
+}
