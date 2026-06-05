@@ -101,7 +101,18 @@ public class TrafficController {
         }
     }
     public void selectVehicleByObject(Vehicles v) {
-        this.selectedVehicle = v;
+
+        // bỏ chọn tất cả xe
+        for (Vehicles vehicle : vehicles) {
+            vehicle.setSelected(false);
+        }
+
+        selectedVehicle = v;
+
+        // chọn xe mới
+        if (v != null) {
+            v.setSelected(true);
+        }
     }
  // Thêm hàm này vào TrafficController
     public void changeLightDisplayMode(int mode) {

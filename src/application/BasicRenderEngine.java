@@ -23,7 +23,9 @@ public class BasicRenderEngine implements RenderEngine {
     public void setZoom(double zoom) {
         this.currentZoom = Math.max(0.20, Math.min(zoom, 2.50));
     }
-
+     public double getCurrentZoom() {
+        return this.currentZoom;
+    }
     protected boolean isJunctionRoundabout(Junction j) {
         if (j == null) return false;
         int realConnectedCount = 0;
@@ -74,14 +76,12 @@ public class BasicRenderEngine implements RenderEngine {
         if (cityMap.getJunctions() != null) {
             for (Junction j : cityMap.getJunctions()) { renderJunction(j, currentZoom); }
         }
-
+        
+        // Vẽ ngõ nhánh siêu to
+        renderSideRoads(cityMap, currentZoom); 
+        
         // 3. VẼ TẦNG 1: Xe mặt đất
         renderVehicles(groundVehicles, selectedVehicle);
-
-        // ========================================================
-        // 🔥 VẼ CỔNG CHÀO (ĐÃ ĐƯỢC TỌA ĐỘ HÓA TUYỆT ĐỐI)
-        // ========================================================
-        renderFacilitySigns(cityMap, currentZoom);
 
         // 4. VẼ TẦNG 2: "Bản vá" Cầu Vượt
         gc.save();
@@ -95,63 +95,90 @@ public class BasicRenderEngine implements RenderEngine {
         renderVehicles(overpassVehicles, selectedVehicle);
     }
 
-    // ========================================================
-// 🔥 ĐÃ FIX: Bù trừ riêng cho các đường chéo để biển báo không bị cắn vạch
-    protected void renderFacilitySigns(CityMap cityMap, double scale) {
+    // =========================================================================
+// 🔥 ĐÃ FIX: Ngõ rộng 120px, tâm làn ở mức 30px
+    protected void renderSideRoads(CityMap cityMap, double scale) {
         if (cityMap.getFacilities() == null) return;
         
         for (CityMap.Facility f : cityMap.getFacilities()) {
-            String fName = f.name;
+            double bX = f.bX * scale; double bY = f.bY * scale;
+            double iX = f.iX * scale; double iY = f.iY * scale;
             
-            double dx = f.to.getX() - f.from.getX();
-            double dy = f.to.getY() - f.from.getY();
+            double dx = iX - bX; double dy = iY - bY;
             double len = Math.hypot(dx, dy);
             if (len < 1.0) continue;
-            
-            double nx = -dy / len; 
-            double ny = dx / len;
-            double offsetDist = 180 * scale; 
-            
-            double drawX = (f.x * scale) + nx * offsetDist;
-            double drawY = (f.y * scale) + ny * offsetDist;
 
-            // ==========================================================
-            // 🛠️ TINH CHỈNH TỌA ĐỘ THỦ CÔNG CHO CÁC BÃI CỎ GÓC CHÉO
-            // ==========================================================
-            if (fName.equals("Sở Cảnh Sát")) {
-                drawX += 130 * scale; // Ép văng mạnh sang phải (vào giữa lòng tam giác)
-                drawY -= 80 * scale;  // Kéo dịch lên trên
-            }
-            else if (fName.equals("Khu Công Nghiệp")) {
-                drawX += 100 * scale; // Ép văng mạnh sang phải
-                drawY -= 50 * scale; 
-            }
-            else if (fName.equals("Khu Vui Chơi") || fName.equals("Bệnh Viện")) {
-                drawY -= 50 * scale;  // Kéo lên 1 chút cho cân đối vỉa hè
-            }
+            double ux = dx/len; double uy = dy/len;
+            double nx = -uy; double ny = ux;
+            
+            double trimMainRoad = 80 * scale; 
+            if (len <= trimMainRoad) continue;
+            
+            double endX = iX - ux * trimMainRoad;
+            double endY = iY - uy * trimMainRoad;
 
-            gc.setStroke(Color.WHITE);
-            gc.setLineWidth(3 * scale); 
+            double roadW = 120 * scale;     // 🔥 Ngõ to 120px
             
-            double boxWidth = 220 * scale;
-            double boxHeight = 45 * scale;
+            // 1. Vẽ mặt nhựa đường nhánh
+            gc.setStroke(roadPaint);
+            gc.setLineWidth(roadW); 
+            gc.strokeLine(bX, bY, endX, endY);
+
+            // 2. Vẽ Flare
+            double edgeTrim = 40 * scale; 
+            double edgeX = iX - ux * edgeTrim;
+            double edgeY = iY - uy * edgeTrim;
             
+            gc.setFill(roadPaint);
+            double flareWidth = 260 * scale; // 🔥 Miệng loe 260px
+            
+            double p1x = endX + nx * (roadW/2); double p1y = endY + ny * (roadW/2);
+            double p2x = endX - nx * (roadW/2); double p2y = endY - ny * (roadW/2);
+            double p3x = edgeX - nx * (flareWidth/2); double p3y = edgeY - ny * (flareWidth/2);
+            double p4x = edgeX + nx * (flareWidth/2); double p4y = edgeY + ny * (flareWidth/2);
+            
+            gc.fillPolygon(new double[]{p1x, p2x, p3x, p4x}, new double[]{p1y, p2y, p3y, p4y}, 4);
+
+            // 3. Vạch vàng
+            gc.setStroke(Color.web("#f1c40f"));
+            gc.setLineWidth(3 * scale);
+            gc.strokeLine(bX, bY, endX, endY);
+
+            // 4. Mũi tên dời ra 30px
+            double midX = bX + ux * ((len - trimMainRoad)/2); 
+            double midY = bY + uy * ((len - trimMainRoad)/2);
+            double offset = 30 * scale; 
+
+            gc.setFill(Color.WHITE);
+            drawArrow(gc, midX + nx*offset, midY + ny*offset, ux, uy, 16*scale);
+            drawArrow(gc, midX - nx*offset, midY - ny*offset, -ux, -uy, 16*scale);
+
+            // 5. Biển Báo
+            String fName = f.name;
+            double boxWidth = 180 * scale;
+            double boxHeight = 35 * scale;
+            double drawX = bX - boxWidth/2;
+            double drawY = bY - boxHeight - 20*scale;
+
             gc.setFill(Color.rgb(0, 0, 0, 0.4));
-            gc.fillRect(drawX + 4*scale - boxWidth/2, drawY + 4*scale - boxHeight/2, boxWidth, boxHeight);
+            gc.fillRect(drawX + 4*scale, drawY + 4*scale, boxWidth, boxHeight);
             
             if (fName.contains("Cảnh Sát")) gc.setFill(Color.web("#2980b9")); 
             else if (fName.contains("Bệnh")) gc.setFill(Color.web("#c0392b")); 
+            else if (fName.contains("Cứu Hỏa")) gc.setFill(Color.web("#e74c3c")); 
             else if (fName.contains("Dân Cư")) gc.setFill(Color.web("#27ae60")); 
             else if (fName.contains("Công Nghiệp")) gc.setFill(Color.web("#f39c12")); 
             else if (fName.contains("Vui Chơi")) gc.setFill(Color.web("#8e44ad")); 
 
-            gc.fillRect(drawX - boxWidth/2, drawY - boxHeight/2, boxWidth, boxHeight);
-            gc.strokeRect(drawX - boxWidth/2, drawY - boxHeight/2, boxWidth, boxHeight);
+            gc.setStroke(Color.WHITE);
+            gc.setLineWidth(2 * scale); 
+            gc.fillRect(drawX, drawY, boxWidth, boxHeight);
+            gc.strokeRect(drawX, drawY, boxWidth, boxHeight);
             
             gc.setFill(Color.WHITE);
-            gc.setFont(javafx.scene.text.Font.font("Arial", javafx.scene.text.FontWeight.BOLD, 22 * scale));
+            gc.setFont(javafx.scene.text.Font.font("Arial", javafx.scene.text.FontWeight.BOLD, 18 * scale));
             gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
-            gc.fillText(fName, drawX, drawY + 10 * scale); 
+            gc.fillText(fName, bX, drawY + 24 * scale); 
             gc.setTextAlign(javafx.scene.text.TextAlignment.LEFT); 
         }
     }

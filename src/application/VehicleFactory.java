@@ -8,11 +8,11 @@ import java.util.Random;
 public class VehicleFactory {
     private static final Random rand = new Random();
     private static long lastSpawnTime = 0;
-    private static final long SPAWN_INTERVAL = 1_500_000_000L; 
+    private static final long SPAWN_INTERVAL = 2_000_000_000L; 
     
     public static void spawnVehicleIfTime(long now, List<Vehicles> vehicles, CityMap cityMap) {
         if (now - lastSpawnTime >= SPAWN_INTERVAL) {
-            if (vehicles.size() < 15 && cityMap.getRoadSegments() != null) {
+            if (vehicles.size() < 25 && cityMap.getRoadSegments() != null) {
                 Vehicles newVehicle = spawnAtFacility(cityMap, vehicles);
                 if (newVehicle != null) vehicles.add(newVehicle);
             }
@@ -28,8 +28,7 @@ public class VehicleFactory {
         String[] vehicleTypes = {"Car", "Bus", "MotorBike", "PoliceCar", "Ambulance", "FireTruck", "Car"};
         String chosenType = vehicleTypes[rand.nextInt(vehicleTypes.length)];
 
-        // Lọc điểm xuất phát theo đúng loại
-     // 1. Lọc điểm xuất phát theo đúng loại xe
+        // 1. Lọc điểm xuất phát theo đúng loại xe
         List<CityMap.Facility> validFacilities = new ArrayList<>();
         if (map.getFacilities() != null) {
             for (CityMap.Facility f : map.getFacilities()) {
@@ -39,12 +38,10 @@ public class VehicleFactory {
                 else if (chosenType.equals("Ambulance")) {
                     if (f.name.contains("Bệnh")) validFacilities.add(f);
                 } 
-                // 🔥 THÊM LỌC ĐỘC QUYỀN CHO XE CỨU HỎA
                 else if (chosenType.equals("FireTruck")) {
                     if (f.name.contains("Cứu Hỏa")) validFacilities.add(f);
                 } 
                 else {
-                    // Xe dân sự (Car, Bus, Motor) không được chui ra từ 3 trụ sở ưu tiên
                     if (!f.name.contains("Cảnh Sát") && !f.name.contains("Bệnh") && !f.name.contains("Cứu Hỏa")) {
                         validFacilities.add(f);
                     }
@@ -55,32 +52,26 @@ public class VehicleFactory {
         
         CityMap.Facility startPOI = validFacilities.get(rand.nextInt(validFacilities.size()));
 
-        RoadSegment spawnRoad = null;
-        for (RoadSegment r : map.getRoadSegments()) {
-            if ((r.getStartJunction() == startPOI.from && r.getEndJunction() == startPOI.to) ||
-                (r.getStartJunction() == startPOI.to && r.getEndJunction() == startPOI.from)) {
-                spawnRoad = r;
-                break;
-            }
-        }
-        if (spawnRoad == null) return null;
-
-        double dx = startPOI.to.getX() - startPOI.from.getX();
-        double dy = startPOI.to.getY() - startPOI.from.getY();
+        // 2. Tính Vector đường nhánh chui ra từ nhà
+        double dx = startPOI.iX - startPOI.bX;
+        double dy = startPOI.iY - startPOI.bY;
         double length = Math.hypot(dx, dy);
         if (length < 1.0) return null;
         
         double ux = dx / length; double uy = dy / length;
         double nx = -uy; double ny = ux;
 
-        double laneOffset = spawnRoad.getWidth() / 4.0;
-        double startX = startPOI.x + nx * laneOffset;
-        double startY = startPOI.y + ny * laneOffset;
+        // 🔥 ĐÃ FIX: Đẩy xe tiến lên phía trước 25px để khỏi bị kẹt vào tường nhà
+        double laneOffset = 30; // Đẩy sang làn phải
+        double startX = startPOI.bX + ux * 25 + nx * laneOffset; 
+        double startY = startPOI.bY + uy * 25 + ny * laneOffset;
 
+        // Quét chống kẹt xe ở cổng
         for (Vehicles v : existingVehicles) {
             if (Math.hypot(v.x - startX, v.y - startY) < 80) return null; 
         }
         
+        // Hướng xe quay thẳng ra phía đường chính
         double angle = Math.toDegrees(Math.atan2(dy, dx));
         Vehicles v;
         
@@ -101,6 +92,10 @@ public class VehicleFactory {
         v.setAngle(angle);
         v.setStartJunction(startPOI.from); 
         v.setTargetJunction(startPOI.to);  
+        
+        // 🔥 BẬT CỜ BÁO HIỆU XE ĐANG TỪ TRONG CỔNG CHUI RA
+        v.isEmerging = true;
+        v.targetFacility = startPOI;
         
         return v;
     }

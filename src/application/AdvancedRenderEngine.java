@@ -115,13 +115,14 @@ public class AdvancedRenderEngine extends BasicRenderEngine {
             for (Junction j : cityMap.getJunctions()) super.renderJunction(j, scale);
         }
 
+        // ========================================================
+        // 🔥 ĐÃ FIX: Gọi hàm vẽ đường nhánh TỪ LỚP CHA TRƯỚC KHI VẼ XE
+        // ========================================================
+        super.renderSideRoads(cityMap, scale);
+
         // 5. VẼ TẦNG 1: Xe mặt đất
         renderVehicles(groundVehicles, selectedVehicle);
 
-        // ========================================================
-        // 🔥 TÁI SỬ DỤNG HÀM VẼ CỔNG CHÀO TỪ LỚP CHA
-        // ========================================================
-        super.renderFacilitySigns(cityMap, scale);
 
         // 6. VẼ TẦNG 2: "Bản vá" cầu vượt (Clipping Mask 400px)
         gc.save();

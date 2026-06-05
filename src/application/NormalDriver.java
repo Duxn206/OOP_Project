@@ -22,24 +22,110 @@ public class NormalDriver implements DrivingStrategy {
         return isHorizontalOverpass && v.x >= 3300 && v.x <= 3700;
     }
 
-// File: NormalDriver.java (Copy đè 2 hàm này)
-
-    @Override
+// File: NormalDriver.java
+@Override
     public void updateBehavior(Vehicles v, CityMap cityMap, List<Vehicles> allVehicles) {
         if (v.getTargetJunction() == null || v.isFinished) return;
         
-        // ====================================================
-        // 🔥 LOGIC MỚI GỌN NHẸ: Đủ 15s + Lướt qua Cơ sở (ĐÚNG CHIỀU) là biến mất
-        // ====================================================
+        // 1. 🔥 AI VỀ NHÀ ĐỖ XE
+        if (v.isParking) {
+            CityMap.Facility f = (CityMap.Facility) v.targetFacility;
+            
+            double dxNgo = f.iX - f.bX;
+            double dyNgo = f.iY - f.bY;
+            double lenNgo = Math.hypot(dxNgo, dyNgo);
+            double ux = dxNgo / lenNgo; double uy = dyNgo / lenNgo;
+            double nx = -uy; double ny = ux;
+
+            // 🔥 ĐÃ FIX: Offset 30px
+            double parkX = f.bX - nx * 30;
+            double parkY = f.bY - ny * 30;
+
+            if (Math.hypot(v.x - parkX, v.y - parkY) < 45) {
+                v.isFinished = true; 
+                v.x = -9999; v.y = -9999;
+                return;
+            }
+
+            double turnX = f.iX - nx * 30;
+            double turnY = f.iY - ny * 30;
+
+            double progressIntoAlley = ((v.x - turnX) * (-ux) + (v.y - turnY) * (-uy));
+
+            if (progressIntoAlley < 0 && Math.hypot(v.x - turnX, v.y - turnY) > 50) {
+                keepOnTrack(v); 
+                v.setSpeed(Math.max(v.getSpeed() - 0.02, 1.5)); 
+            } else {
+                double targetAngle = Math.toDegrees(Math.atan2(parkY - v.y, parkX - v.x));
+                smoothSteering(v, targetAngle, 0.15); 
+                v.setSpeed(Math.max(v.getSpeed() - 0.05, 1.0)); 
+            }
+            
+            v.x += Math.cos(Math.toRadians(v.getAngle())) * (v.getSpeed() * 0.2);
+            v.y += Math.sin(Math.toRadians(v.getAngle())) * (v.getSpeed() * 0.2);
+            return;
+        }
+
+        // 2. 🔥 AI RA NGÕ
+        if (v.isEmerging) {
+            CityMap.Facility f = (CityMap.Facility) v.targetFacility;
+            
+            double dxNgo = f.iX - f.bX;
+            double dyNgo = f.iY - f.bY;
+            double lenNgo = Math.hypot(dxNgo, dyNgo);
+            double ux = dxNgo / lenNgo; double uy = dyNgo / lenNgo;
+            double nx = -uy; double ny = ux;
+            
+            // 🔥 ĐÃ FIX: Offset 30px
+            double exitX = f.iX + nx * 30;
+            double exitY = f.iY + ny * 30;
+
+            double dxM = f.to.getX() - f.from.getX();
+            double dyM = f.to.getY() - f.from.getY();
+            double lenM = Math.hypot(dxM, dyM);
+            double mx = dxM / lenM; double my = dyM / lenM;
+            double mnx = -my; double mny = mx;
+            double laneOffset = f.from.getRoadWidth() / 4.0;
+
+            double targetX = f.iX + mnx * laneOffset + mx * 80;
+            double targetY = f.iY + mny * laneOffset + my * 80;
+
+            double dotMain = (v.x - exitX) * mx + (v.y - exitY) * my;
+            double distToMainLine = Math.abs((v.x - f.from.getX()) * mnx + (v.y - f.from.getY()) * mny);
+
+            if (dotMain > 30 && distToMainLine <= laneOffset + 15) {
+                v.isEmerging = false; 
+            } else {
+                double distToExit = Math.hypot(v.x - exitX, v.y - exitY);
+
+                if (distToExit > 60) {
+                    double alleyAngle = Math.toDegrees(Math.atan2(dyNgo, dxNgo));
+                    smoothSteering(v, alleyAngle, 0.4);
+                } 
+                else {
+                    double targetAngle = Math.toDegrees(Math.atan2(targetY - v.y, targetX - v.x));
+                    smoothSteering(v, targetAngle, 0.12); 
+                }
+                
+                v.setSpeed(Math.min(v.getSpeed() + 0.05, 1.8)); 
+                v.x += Math.cos(Math.toRadians(v.getAngle())) * (v.getSpeed() * 0.2);
+                v.y += Math.sin(Math.toRadians(v.getAngle())) * (v.getSpeed() * 0.2);
+                return; 
+            }
+        }
+
+        // 3. ĐI BỤI TÌM ĐƯỜNG VỀ NHÀ
         if (System.currentTimeMillis() - v.getSpawnTime() >= 15000) {
             for (CityMap.Facility f : cityMap.getFacilities()) {
-                // Kiểm tra xem xe có đang ở gần điểm Facility không (bán kính 100px)
-                if (Math.hypot(v.x - f.x, v.y - f.y) < 100) {
-                    // Kiểm tra ĐÚNG CHIỀU (Đích đến của xe phải trùng với hướng đích của Facility)
-                    if (v.getTargetJunction() == f.to) {
-                        v.isFinished = true;      // Đánh dấu xóa
-                        v.x = -9999; v.y = -9999; // Dấu xác xe ra khỏi map ngay lập tức
-                        return;                   // Dừng chạy logic
+                if (v.getTargetJunction() == f.to) {
+                    if (Math.hypot(v.x - f.iX, v.y - f.iY) < 70) {
+                        double dx = f.to.getX() - f.from.getX();
+                        double dy = f.to.getY() - f.from.getY();
+                        if ((f.iX - v.x) * dx + (f.iY - v.y) * dy > 0) {
+                            v.isParking = true;
+                            v.targetFacility = f;
+                            break;
+                        }
                     }
                 }
             }
@@ -49,7 +135,6 @@ public class NormalDriver implements DrivingStrategy {
         handleCommonRouting(v, cityMap); 
         handleTrafficAndTrafficJams(v, cityMap, allVehicles);
     }
-
     protected void handleCommonRouting(Vehicles v, CityMap cityMap) {
         Junction target = v.getTargetJunction();
         double distToTarget = Math.hypot(v.x - target.getX(), v.y - target.getY());
@@ -172,7 +257,7 @@ public class NormalDriver implements DrivingStrategy {
         return junction.getLights().get(0);
     }
 
-    protected void handleTrafficAndTrafficJams(Vehicles v, CityMap cityMap, List<Vehicles> allVehicles) {
+protected void handleTrafficAndTrafficJams(Vehicles v, CityMap cityMap, List<Vehicles> allVehicles) {
         Junction target = v.getTargetJunction();
         double distToTarget = Math.hypot(v.x - target.getX(), v.y - target.getY());
 
@@ -186,8 +271,15 @@ public class NormalDriver implements DrivingStrategy {
             }
         }
 
-        if (checkObstacleAhead(v, allVehicles, 65, 18)) {
-            v.setSpeed(0);
+        // Nếu xe đang chui ngõ hoặc rẽ vào nhà, TẦM NHÌN CHỐNG VA CHẠM bị thu ngắn (còn 25px) để khỏi kẹt nhau
+        double lookAhead = (v.isEmerging || v.isParking) ? 25 : 65;
+        
+        if (checkObstacleAhead(v, allVehicles, lookAhead, 18)) {
+            if (v.isEmerging || v.isParking) {
+                v.setSpeed(Math.max(0.5, v.getSpeed() - 0.1)); // Chỉ đi chậm lại chứ không phanh chết
+            } else {
+                v.setSpeed(0);
+            }
         } else {
             if (v.getSpeed() < 3.5) v.setSpeed(v.getSpeed() + 0.1);
             laneMultiplier = Math.min(1.0, laneMultiplier + 0.05);

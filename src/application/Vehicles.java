@@ -28,10 +28,19 @@ public abstract class Vehicles {
  // --- THUỘC TÍNH MỚI CHO ÂM THANH ---
     protected boolean isMuted = true; // Mặc định tất cả xe BỊ TẮT ÂM lúc đầu
     protected AudioClip engineSound;
-
+    public boolean isEmerging = false; // Đang từ đường nhánh chui ra
+    public Object targetFacility = null; // Tòa nhà đang muốn rẽ vào
     // Hàm khởi tạo âm thanh (Gọi hàm này ở cuối Constructor của class Vehicles)
  // Thay thế hàm initEngineSound() cũ bằng hàm này
+    private boolean selected = false;
 
+    public boolean isSelected() {
+        return selected;
+    }
+
+    public void setSelected(boolean selected) {
+        this.selected = selected;
+    }
 
     // Thay thế hàm toggleMute() cũ bằng hàm an toàn này
     public void toggleMute() {

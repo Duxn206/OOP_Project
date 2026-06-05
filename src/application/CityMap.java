@@ -6,13 +6,22 @@ import java.util.List;
 
 public class CityMap {
 
+	// 🔥 CHÉP ĐÈ CLASS NÀY ĐỂ THÊM BIẾN bX, bY, iX, iY CHO TÒA NHÀ
     public static class Facility {
         public String name;
-        public double x, y;
-        public Junction from;
-        public Junction to;
-        public Facility(String name, double x, double y, Junction from, Junction to) {
-            this.name = name; this.x = x; this.y = y; this.from = from; this.to = to;
+        public double bX, bY; // Tọa độ chính xác của Tòa Nhà
+        public double iX, iY; // Điểm giao cắt vuông góc với đường chính
+        public Junction from, to; // Trục đường chính
+        
+        public Facility(String name, double bX, double bY, Junction from, Junction to) {
+            this.name = name; this.bX = bX; this.bY = bY; this.from = from; this.to = to;
+            // Toán học Vector: Tính điểm giao cắt vuông góc từ nhà ra đường chính
+            double dx = to.getX() - from.getX();
+            double dy = to.getY() - from.getY();
+            double lenSq = dx*dx + dy*dy;
+            double t = ((bX - from.getX()) * dx + (bY - from.getY()) * dy) / lenSq;
+            this.iX = from.getX() + t * dx;
+            this.iY = from.getY() + t * dy;
         }
     }
     
@@ -51,25 +60,31 @@ public class CityMap {
             cNW_N, cNE_N, cNW_W, cSW_W, cNE_E, cSE_E, cSW_S, cSE_S
         ));
 
+     // File: CityMap.java
+
         // =====================================================================
-        // 🔥 ĐÃ FIX: 10 ĐIỂM XUẤT PHÁT CHUẨN XÁC VÀ CÁCH NGÃ TƯ 1 ĐOẠN NGẮN
-        // =====================================================================
-        // 1. Khu Vui Chơi (jNE -> jNW)
-        facilities.add(new Facility("Khu Vui Chơi", 1400, 1000, jNE, jNW));
-        // 2. Khu Dân Cư 1 (jSE -> jSW)
-        facilities.add(new Facility("Khu Dân Cư 1", 1400, 2500, jSE, jSW));
-        // 3. Bệnh Viện (cNE_E -> jNE)
-        facilities.add(new Facility("Bệnh Viện", 2900, 1000, cNE_E, jNE));
-        // 4. Sở Cảnh Sát (cSE_S -> jSE)
-        facilities.add(new Facility("Sở Cảnh Sát", 2700, 2900, cSE_S, jSE));
-        // 5. Khu Công Nghiệp (cSE_E -> jRoundabout)
-        facilities.add(new Facility("Khu Công Nghiệp", 3800, 2200, cSE_E, jRoundabout));
+     // 🔥 ĐÃ FIX: Dời Sở Cứu Hỏa về bên phải đường (X=500) và đi đúng làn chiều đi lên (cSW_W -> cNW_W)
+        facilities.add(new Facility("Sở Cứu Hỏa", 500, 1300, cSW_W, cNW_W));     // 1: Lên
+        facilities.add(new Facility("Khu Dân Cư 2", 100, 2200, cNW_W, cSW_W));   // 2: Xuống
         
-        facilities.add(new Facility("Sở Cứu Hỏa", 300, 1400, cSW_W, cNW_W));  // Mũi tên 6        
-        facilities.add(new Facility("Khu Dân Cư 2", 300, 2100, cNW_W, cSW_W));  // Mũi tên 7
-        facilities.add(new Facility("Khu Dân Cư 3", 1500, 300, cNE_N, cNW_N));  // Mũi tên 8
-        facilities.add(new Facility("Khu Dân Cư 4", 1000, 3100, cSW_S, jSW));   // Mũi tên 9
-        facilities.add(new Facility("Khu Dân Cư 5", 2500, 3500, cSW_S, cSE_S)); // Mũi tên 10
+        // Đảo chiều (Đi từ Phải sang Trái) để nhà nằm ở lề phải
+        facilities.add(new Facility("Khu Dân Cư 3", 1500, 100, cNE_N, cNW_N));   // 3: Trái
+        facilities.add(new Facility("Khu Vui Chơi", 1500, 750, jNE, jNW));       // 4: Trái
+        facilities.add(new Facility("Khu Dân Cư 1", 1500, 2250, jSE, jSW));      // 5: Trái
+        
+        // Đảo chiều (Đi từ Dưới lên Trên) để nhà nằm ở lề phải
+        facilities.add(new Facility("Khu Dân Cư 4", 1300, 3000, cSW_S, jSW));    // 6: Lên
+        
+        facilities.add(new Facility("Khu Dân Cư 5", 2000, 3800, cSW_S, cSE_S));  // 7: Phải
+        facilities.add(new Facility("Sở Cảnh Sát", 3100, 3200, cSE_S, jSE));     // 8: Chéo lên
+        
+        // Đảo chiều (Đi từ Dưới lên Trên)
+        facilities.add(new Facility("Khu Công Nghiệp", 4000, 1950, cSE_E, jRoundabout)); // 9: Chéo lên trái
+
+        // 🔥 ĐÃ FIX: Dời Bệnh viện về X=2800 (Sau cầu vượt, gần đèn giao thông jNE)
+        facilities.add(new Facility("Bệnh Viện", 2800, 650, cNE_E, jNE));        // 10: Trái
+        // =====================================================================
+        // =====================================================================
 
         roadSegments.add(RoadSegment.between(jNW, jNE));      
         roadSegments.add(RoadSegment.between(jSW, jSE));      
@@ -147,7 +162,7 @@ public class CityMap {
 
     private boolean isSafeLocation(double x, double y, double safeRoadDist, double safeJuncDist) {
         for (Junction j : junctions) {
-            if (Math.sqrt(Math.pow(x - j.getX(), 2) + Math.pow(y - j.getY(), 2)) < safeJuncDist) return false; 
+            if (Math.hypot(x - j.getX(), y - j.getY()) < safeJuncDist) return false; 
         }
         for (RoadSegment seg : roadSegments) {
             double x1 = seg.getStartX(); double y1 = seg.getStartY();
@@ -156,7 +171,20 @@ public class CityMap {
             if (l2 == 0) continue;
             double t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / l2));
             double projX = x1 + t * (x2 - x1); double projY = y1 + t * (y2 - y1);
-            if (Math.sqrt(Math.pow(x - projX, 2) + Math.pow(y - projY, 2)) < safeRoadDist) return false; 
+            if (Math.hypot(x - projX, y - projY) < safeRoadDist) return false; 
+        }
+        
+        // Càn quét: Quanh khu vực đường ngõ không được phép xây nhà
+        for (Facility f : facilities) {
+            if (Math.hypot(x - f.bX, y - f.bY) < 160) return false; // Dọn khoảng trống to trước cổng nhà
+            
+            double l2 = Math.pow(f.iX - f.bX, 2) + Math.pow(f.iY - f.bY, 2);
+            if (l2 > 0) {
+                double t = Math.max(0, Math.min(1, ((x - f.bX) * (f.iX - f.bX) + (y - f.bY) * (f.iY - f.bY)) / l2));
+                double projX = f.bX + t * (f.iX - f.bX);
+                double projY = f.bY + t * (f.iY - f.bY);
+                if (Math.hypot(x - projX, y - projY) < 120) return false; // Không đè lên ngõ
+            }
         }
         return true; 
     }

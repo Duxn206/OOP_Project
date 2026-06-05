@@ -1,3 +1,4 @@
+// File: Main.java
 package application;
 
 import javafx.application.Application;
@@ -17,6 +18,8 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ListCell;
+import java.util.List;
+
 public class Main extends Application {
 
     // Biến quản lý Camera (Zoom) ở View
@@ -28,10 +31,13 @@ public class Main extends Application {
     // Biến lưu trạng thái của đèn giao thông (0 = Full, 1 = Ẩn, 2 = 10s)
     private int lightMode = 0;
 
+    // Bộ nhớ tạm lưu vết xe đang được chọn toàn hệ thống
+    private Vehicles currentlySelectedVehicle = null;
+
     @Override
     public void start(Stage primaryStage) {
         try {
-        	SoundManager.loadAllSounds();
+            SoundManager.loadAllSounds();
             primaryStage.setTitle("Mô phỏng Giao thông Đô thị - Smart City");
 
             // Canvas đủ lớn để chứa toàn bộ bản đồ
@@ -56,36 +62,85 @@ public class Main extends Application {
 
             TrafficController controller = new TrafficController(currentRenderer);
             ListView<Vehicles> vehicleList = new ListView<>();
-            vehicleList.getSelectionModel().selectedItemProperty().addListener((obs, oldV, newV) -> {
-
-                controller.selectVehicleByObject(newV);
-
-                canvas.requestFocus();
+            
+            // ====================================================================
+            // 🔥 ĐÃ FIX 1: LOGIC CLICK LISTVIEW - CHỌN VÀ HỦY CHỌN KHÔNG BỊ ĐÁ NHAU
+            // ====================================================================
+            vehicleList.setOnMouseClicked(event -> {
+                Vehicles clickedVehicle = vehicleList.getSelectionModel().getSelectedItem();
+                if (clickedVehicle != null) {
+                    // Nếu bấm lại vào đúng con xe đang chọn -> Bỏ chọn hoàn toàn
+                    if (clickedVehicle == currentlySelectedVehicle) {
+                        currentlySelectedVehicle = null;
+                        controller.selectVehicleByObject(null);
+                        vehicleList.getSelectionModel().clearSelection();
+                    } else {
+                        // Nếu bấm con xe khác -> Chuyển vùng chọn sang xe mới
+                        currentlySelectedVehicle = clickedVehicle;
+                        controller.selectVehicleByObject(clickedVehicle);
+                    }
+                }
+                canvas.requestFocus(); // Trả lại tiêu điểm cho Map
             });
 
             vehicleList.setPrefWidth(220);
             vehicleList.setPrefHeight(250);
-            vehicleList.setCellFactory(lv ->  new ListCell<Vehicles>() {
+            vehicleList.setCellFactory(lv -> new ListCell<Vehicles>() {
+                @Override
+                protected void updateItem(Vehicles item, boolean empty) {
+                    super.updateItem(item, empty);
+                    if (empty || item == null) {
+                        setText(null);
+                    } else {
+                        String soundStatus = item.isMuted() ? "🔇 Muted" : "🔊 Playing";
+                        setText(item.getDisplayName() 
+                                + " | " + item.getDriverMode() 
+                                + " | " + soundStatus);
+                    }
+                }
+            });
+            
 
-        @Override
-        protected void updateItem(
-                Vehicles item,
-                boolean empty) {
+            canvas.setOnMouseClicked(event -> {
+                
+                // 🔥 SỬA DÒNG NÀY: Dùng trực tiếp biến currentZoom của class Main
+                double zoom = currentZoom; 
+                
+                double clickX = event.getX() / zoom;
+                double clickY = event.getY() / zoom;
 
-            super.updateItem(item, empty);
+                Vehicles closestVehicle = null;
+                double minDistance = 60; // Bán kính vợt quét chuột
 
-            if (empty || item == null) {
-                setText(null);
-            }
-            else {
+                for (Vehicles v : controller.getVehicles()) {
+                    double dist = Math.hypot(v.x - clickX, v.y - clickY);
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        closestVehicle = v;
+                    }
+                }
 
-            	String soundStatus = item.isMuted() ? "🔇 Muted" : "🔊 Playing";
-                setText(item.getDisplayName() 
-                        + " | " + item.getDriverMode() 
-                        + " | " + soundStatus);
-            }
-        }
-    });
+                if (closestVehicle != null) {
+                    // Nếu click trùng con xe đang được chọn trước đó -> Bỏ chọn (Toggle Off)
+                    if (closestVehicle == currentlySelectedVehicle) {
+                        currentlySelectedVehicle = null;
+                        controller.selectVehicleByObject(null);
+                        vehicleList.getSelectionModel().clearSelection();
+                    } else {
+                        // Click trúng xe mới -> Chọn xe (Toggle On)
+                        currentlySelectedVehicle = closestVehicle;
+                        controller.selectVehicleByObject(closestVehicle);
+                        vehicleList.getSelectionModel().select(closestVehicle);
+                        vehicleList.scrollTo(closestVehicle); 
+                    }
+                } else {
+                    // Click ra cỏ trống -> Hủy chọn toàn cục
+                    currentlySelectedVehicle = null;
+                    controller.selectVehicleByObject(null);
+                    vehicleList.getSelectionModel().clearSelection();
+                }
+            });
+            
             // ========================================================
             // GIAO DIỆN NÚT BẤM (UI CONTROLS)
             // ========================================================
@@ -116,7 +171,6 @@ public class Main extends Application {
             btnToggleLight.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8px 12px; -fx-background-radius: 6px; -fx-font-size: 12px; -fx-cursor: hand;");
             
             btnToggleLight.setOnAction(e -> {
-                // Xoay vòng giá trị mode: 0 -> 1 -> 2 -> 0...
                 lightMode = (lightMode + 1) % 3; 
                 
                 switch (lightMode) {
@@ -139,15 +193,13 @@ public class Main extends Application {
             // --- 3. NÚT THÊM XE MỚI ---
             Button btnSpawn = new Button("Spawn Xe Mới");
             btnSpawn.setStyle("-fx-background-color: #3498db; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8px 12px; -fx-background-radius: 6px; -fx-font-size: 12px; -fx-cursor: hand;");
-            Button btnToggleDriver =
-                    new Button("Đổi Driver");
-
+            Button btnToggleDriver = new Button("Đổi Driver");
 
             btnSpawn.setOnAction(e -> {
-                // GỌI HÀM SINH XE CỦA BẠN Ở ĐÂY
                 System.out.println("Đã click nút Spawn!");
                 canvas.requestFocus();
             });
+            
             // Nút đổi driver
             btnToggleDriver.setStyle(
             "-fx-background-color:#9b59b6;"
@@ -155,24 +207,13 @@ public class Main extends Application {
             + "-fx-font-weight:bold;"
             + "-fx-padding:8 12;"
             + "-fx-background-radius:6;");
+            
             btnToggleDriver.setOnAction(e -> {
-
-                Vehicles selected =
-                        vehicleList.getSelectionModel()
-                                   .getSelectedItem();
-
-                if (selected != null) {
-
-                    selected.toggleDrivingMode();
-
+                if (currentlySelectedVehicle != null) {
+                    currentlySelectedVehicle.toggleDrivingMode();
                     vehicleList.refresh();
-
-                    System.out.println(
-                            selected.getDisplayName()
-                            + " -> "
-                            + selected.getDriverMode());
+                    System.out.println(currentlySelectedVehicle.getDisplayName() + " -> " + currentlySelectedVehicle.getDriverMode());
                 }
-
                 canvas.requestFocus();
             });
 
@@ -180,31 +221,17 @@ public class Main extends Application {
             Button btnToggleMute = new Button("Mute / Unmute");
             btnToggleMute.setStyle("-fx-background-color:#e67e22; -fx-text-fill:white; -fx-font-weight:bold; -fx-padding:8 12; -fx-background-radius:6; -fx-cursor:hand;");
             
-         // Giả sử đây là sự kiện click nút Mute/Unmute trên giao diện của bạn:
             btnToggleMute.setOnAction(event -> {
-                // 1. Lấy chiếc xe đang được chọn từ danh sách hiển thị bên phải
-                Vehicles selectedVehicle = vehicleList.getSelectionModel().getSelectedItem();
-                
-                if (selectedVehicle != null) {
-                    // 2. Gọi hàm toggleMute để bật/tắt âm thanh của xe đó
-                    selectedVehicle.toggleMute();
-                    
-                    // 3. Cập nhật lại giao diện hiển thị (Refresh ListView để chuyển từ Muted thành Playing hoặc ngược lại)
+                if (currentlySelectedVehicle != null) {
+                    currentlySelectedVehicle.toggleMute();
                     vehicleList.refresh(); 
                 } else {
                     System.out.println("Vui lòng chọn một chiếc xe trong danh sách trước khi bấm Mute/Unmute!");
                 }
             });
 
-
             // Gói nhãn và 3 nút bấm vào VBox (Xếp dọc)
-            VBox uiContainer = new VBox(
-            	    8,
-            	    hint,
-            	    btnToggleRender,
-            	    btnToggleLight,
-            	    btnSpawn
-            	);    
+            VBox uiContainer = new VBox(8, hint, btnToggleRender, btnToggleLight, btnSpawn);  
             uiContainer.setMaxSize(VBox.USE_PREF_SIZE, VBox.USE_PREF_SIZE); 
 
             // Gói 2 nút nằm CẠNH NHAU theo chiều ngang (HBox)
@@ -212,19 +239,11 @@ public class Main extends Application {
             driverActionButtons.setAlignment(Pos.CENTER);
 
             // Gói ListView và hàng nút bấm vào panel bên phải
-            VBox driverPanel = new VBox(
-                    8,
-                    vehicleList,
-                    driverActionButtons // Thay thế nút đơn cũ bằng HBox chứa 2 nút cạnh nhau
-            );
-
-            driverPanel.setMaxSize(
-                    VBox.USE_PREF_SIZE,
-                    VBox.USE_PREF_SIZE);
+            VBox driverPanel = new VBox(8, vehicleList, driverActionButtons);
+            driverPanel.setMaxSize(VBox.USE_PREF_SIZE, VBox.USE_PREF_SIZE);
                    
             StackPane overlay = new StackPane(scrollPane, uiContainer, driverPanel);
             
-            // Đưa toàn bộ khối UI lên góc TRÊN CÙNG BÊN TRÁI
             StackPane.setAlignment(uiContainer, Pos.TOP_LEFT); 
             StackPane.setMargin(uiContainer, new Insets(15)); 
             StackPane.setAlignment(driverPanel, Pos.TOP_RIGHT);
@@ -233,9 +252,6 @@ public class Main extends Application {
             Scene scene = new Scene(overlay, 1300, 900);
             scene.setFill(Color.web("#1a2a1a"));
 
-            // ========================================================
-            // XỬ LÝ SỰ KIỆN ZOOM
-            // ========================================================
             canvas.setFocusTraversable(true);
             canvas.requestFocus();
             
@@ -254,36 +270,44 @@ public class Main extends Application {
             });
 
             controller.startSimulation();
+            
+            // ====================================================================
+            // 🔥 ĐÃ FIX 3: CHỐNG CHÈ SƠ ĐỒ LƯỚI 60 FRAME/S - GIỮ LISTVIEW ỔN ĐỊNH
+            // ====================================================================
             new javafx.animation.AnimationTimer() {
-
                 @Override
                 public void handle(long now) {
-
-                    Vehicles selected =
-                            vehicleList.getSelectionModel()
-                                       .getSelectedItem();
-
-                    // update list theo xe còn tồn tại
-                    vehicleList.getItems().setAll(
-                    	    controller.getVehicles()
-                    	);
-
-                    // giữ selection nếu xe chưa bị xóa
-                    if (selected != null &&
-                        controller.getVehicles()
-                                  .contains(selected)) {
-
-                        vehicleList.getSelectionModel()
-                                   .select(selected);
+                    List<Vehicles> currentVehicles = controller.getVehicles();
+                    List<Vehicles> listItems = vehicleList.getItems();
+                    
+                    // Thuật toán kiểm tra chênh lệch thực thể (Chỉ nạp lại khi có xe biến mất/xuất hiện)
+                    boolean changed = false;
+                    if (listItems.size() != currentVehicles.size()) {
+                        changed = true;
+                    } else {
+                        for (int i = 0; i < currentVehicles.size(); i++) {
+                            if (listItems.get(i) != currentVehicles.get(i)) {
+                                changed = true;
+                                break;
+                            }
+                        }
                     }
-                    else {
-                        vehicleList.getSelectionModel()
-                                   .clearSelection();
+                    
+                    if (changed) {
+                        vehicleList.getItems().setAll(currentVehicles);
                     }
 
+                 // Trong AnimationTimer, đoạn này là "trùm cuối"
+                    if (currentlySelectedVehicle != null && controller.getVehicles().contains(currentlySelectedVehicle)) {
+                        // Chỉ select nếu nó chưa được select (tránh refresh liên tục làm đơ click)
+                        if (vehicleList.getSelectionModel().getSelectedItem() != currentlySelectedVehicle) {
+                            vehicleList.getSelectionModel().select(currentlySelectedVehicle);
+                        }
+                    }
                     vehicleList.refresh();
                 }
             }.start();
+            
             primaryStage.setScene(scene);
             primaryStage.show();
 
