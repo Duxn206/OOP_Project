@@ -85,23 +85,13 @@ public class TrafficController {
      */
     private void updateLogic() {
 
-        vehicles.removeIf(v -> {
-
-            boolean remove =
-                    v.isFinished
-                    || v.x < -100
-                    || v.y < -100
-                    || v.x > 5100
-                    || v.y > 4100;
+    	vehicles.removeIf(v -> {
+            // Controller chỉ cần hỏi: "Mày đã xong hoặc ra ngoài ranh giới chưa?"
+            boolean remove = v.isFinished || v.isOutOfBounds();
             if (remove) {
-                        v.stopAllSounds(); // : Dừng phát nhạc ngay khi xe bị xóa
-                    }
-            if (remove) {
-                System.out.println(
-                        "REMOVE: "
-                        + v.getDisplayName());
+                v.stopAllSounds(); 
+                System.out.println("REMOVE: " + v.getDisplayName());
             }
-
             return remove;
         });
 
@@ -162,22 +152,18 @@ public class TrafficController {
     public Vehicles getSelectedVehicle() {
         return selectedVehicle;
     }
-    public void selectVehicle(double mouseX, double mouseY) {
-
-        selectedVehicle = null;
-
+ // Trả về chiếc xe nằm ở tọa độ chuột (nếu có)
+    public Vehicles getVehicleAt(double mouseX, double mouseY) {
+        Vehicles closest = null;
+        double minDistance = 60; // Bán kính quét
         for (Vehicles v : vehicles) {
-
-            double dist = Math.hypot(
-                    mouseX - v.getX(),
-                    mouseY - v.getY());
-
-            // vùng click quanh xe
-            if (dist < 2000) {
-                selectedVehicle = v;
-                break;
+            double dist = Math.hypot(v.getX() - mouseX, v.getY() - mouseY);
+            if (dist < minDistance) {
+                minDistance = dist;
+                closest = v;
             }
         }
+        return closest;
     }
     public void toggleSelectedVehicleMode() {
 

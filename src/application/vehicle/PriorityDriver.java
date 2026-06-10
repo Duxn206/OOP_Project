@@ -8,17 +8,8 @@ import application.map.CityMap;
 public class PriorityDriver extends NormalDriver {
 
     @Override
-    protected void handleTrafficAndTrafficJams(Vehicles v, CityMap cityMap, List<Vehicles> allVehicles) {
-        boolean vOnOverpass = isVehicleOnOverpass(v);
-        
-        // Quét gương chiếu hậu (Chỉ xét xe cùng tầng)
-        boolean clearBlindSpot = true;
-        for (Vehicles other : allVehicles) {
-            if (v != other && vOnOverpass == isVehicleOnOverpass(other) && Math.hypot(v.x - other.x, v.y - other.y) < 65) {
-                clearBlindSpot = false;
-                break;
-            }
-        }
+    protected void handleTrafficAndTrafficJams(Vehicles v, CityMap cityMap, List<Vehicles> allVehicles) { 
+        boolean clearBlindSpot = isBlindSpotClear(v, allVehicles, 60);
 
         boolean obstacleAhead = checkObstacleAhead(v, allVehicles, 130, 20); 
         boolean criticalBrake = checkObstacleAhead(v, allVehicles, 40, 12);  
@@ -38,4 +29,5 @@ public class PriorityDriver extends NormalDriver {
             if (v.getSpeed() < 5.5) v.setSpeed(v.getSpeed() + 0.3);
         }
     }
+    public String getModeName() { return "PRIORITY"; }
 }

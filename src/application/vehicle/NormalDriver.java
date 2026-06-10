@@ -17,10 +17,6 @@ public class NormalDriver implements DrivingStrategy {
     protected Random rand = new Random();
     protected double laneMultiplier = 1.0; 
 
-    protected boolean isJunctionRoundabout(Junction j) {
-        if (j == null) return false;
-        return j.getArmCount() >= 5 || j.getClass().getSimpleName().toLowerCase().contains("roundabout");
-    }
 
     protected boolean isVehicleOnOverpass(Vehicles v) {
         Junction start = v.getStartJunction();
@@ -146,15 +142,13 @@ public class NormalDriver implements DrivingStrategy {
     protected void handleCommonRouting(Vehicles v, CityMap cityMap) {
         Junction target = v.getTargetJunction();
         double distToTarget = Math.hypot(v.x - target.getX(), v.y - target.getY());
-        double triggerRadius = isJunctionRoundabout(target) ? (target.getJunctionRadius() * 1.4) : (target.getJunctionRadius() * 0.8);
-
-        // Bỏ qua mọi việc đếm ngã tư, tới ngã tư là lượn tìm đường mới luôn!
+        double triggerRadius = target.isRoundabout() ? (target.getJunctionRadius() * 1.4) : (target.getJunctionRadius() * 0.8);
         if (distToTarget < triggerRadius) {
-            pickNextRoad(v, cityMap); 
-            if (isJunctionRoundabout(v.getStartJunction())) {
+            pickNextRoad(v, cityMap);
+            if (v.getStartJunction().isRoundabout()) {
                 v.setInRoundabout(true);
             }
-            this.laneMultiplier = 1.0; 
+            this.laneMultiplier = 1.0;
         }
     }
 
@@ -210,7 +204,7 @@ public class NormalDriver implements DrivingStrategy {
         double progress = (v.x - start.getX()) * ux + (v.y - start.getY()) * uy;
         double laneOffset = (start.getRoadWidth() / 4.0) * laneMultiplier;
         
-        if (isJunctionRoundabout(end)) {
+        if (end.isRoundabout()) {
             double distToJunc = length - progress;
             if (distToJunc < 180 && distToJunc > 0) {
                 double curveFactor = (180 - distToJunc) / 180.0; 
@@ -234,6 +228,7 @@ public class NormalDriver implements DrivingStrategy {
         while (diff < -180) diff += 360;
         while (diff > 180) diff -= 360;
         v.setAngle(current + diff * lerpFactor);
+        
     }
 
 
@@ -340,4 +335,16 @@ protected void handleTrafficAndTrafficJams(Vehicles v, CityMap cityMap, List<Veh
             v.isParking = true; 
         }
     }
+ // Gom chung thuật toán soi gương chiếu hậu cho tất cả các con kế thừa xài
+    protected boolean isBlindSpotClear(Vehicles v, List<Vehicles> allVehicles, double radius) {
+        boolean vOnOverpass = isVehicleOnOverpass(v);
+        for (Vehicles other : allVehicles) {
+            if (v != other && vOnOverpass == isVehicleOnOverpass(other) && 
+                Math.hypot(v.x - other.x, v.y - other.y) < radius) {
+                return false; // Phát hiện có xe bên cạnh
+            }
+        }
+        return true; // Gương chiếu hậu an toàn
+    }
+    public String getModeName() { return "NORMAL"; }
 }

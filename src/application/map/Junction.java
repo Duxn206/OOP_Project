@@ -37,7 +37,7 @@ public abstract class Junction {
         for (int i = 0; i < armCount; i++) {
             this.activeArms[i] = true; 
             // Khởi tạo cơ bản, Lệnh ép màu thực tế sẽ do bộ đếm dưới đây quản lý
-            this.lights.add(new TrafficLights(15, 3, 18, LightConstants.RED, new FullCountdownStrategy()));
+            this.lights.add(new TrafficLights(LightConstants.RED, new FullCountdownStrategy()));
         }
     }
 
@@ -112,7 +112,16 @@ public abstract class Junction {
     }
 
     public void setJunctionRadius(double junctionRadius) { this.junctionRadius = junctionRadius; }
-
+ // 🔥 Ép Ngã tư tự nhận biết mình có phải là bùng binh không
+    public boolean isRoundabout() {
+        int realConnectedCount = 0;
+        if (this.activeArms != null) {
+            for (boolean active : this.activeArms) {
+                if (active) realConnectedCount++;
+            }
+        }
+        return realConnectedCount >= 5 || this.getClass().getSimpleName().toLowerCase().contains("roundabout");
+    }
     // Getters
     public double getX() { return x; }
     public double getY() { return y; }

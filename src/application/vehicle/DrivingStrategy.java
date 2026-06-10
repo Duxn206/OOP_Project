@@ -7,4 +7,5 @@ import application.map.CityMap;
 
 public interface DrivingStrategy {
     void updateBehavior(Vehicles myCar, CityMap cityMap, List<Vehicles> allVehicles);
+    String getModeName(); // 🔥 Thêm dòng này
 }

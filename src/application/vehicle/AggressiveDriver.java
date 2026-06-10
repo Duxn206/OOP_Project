@@ -27,14 +27,7 @@ public class AggressiveDriver extends NormalDriver {
         }
 
         boolean vOnOverpass = isVehicleOnOverpass(v);
-        boolean clearBlindSpot = true;
-        for (Vehicles other : allVehicles) {
-            if (v != other && vOnOverpass == isVehicleOnOverpass(other) && Math.hypot(v.x - other.x, v.y - other.y) < 60) {
-                clearBlindSpot = false;
-                break;
-            }
-        }
-
+        boolean clearBlindSpot = isBlindSpotClear(v, allVehicles, 60);
         boolean obstacleAhead = checkObstacleAhead(v, allVehicles, 100, 18);
         boolean criticalBrake = checkObstacleAhead(v, allVehicles, 40, 12);
 
@@ -71,4 +64,5 @@ public class AggressiveDriver extends NormalDriver {
             if (v.getSpeed() < 5.0) v.setSpeed(v.getSpeed() + 0.2); 
         }
     }
+    public String getModeName() { return "AGGRESSIVE"; }
 }

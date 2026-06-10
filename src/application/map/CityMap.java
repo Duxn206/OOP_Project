@@ -6,16 +6,24 @@ import java.util.List;
 
 public class CityMap {
 
-	// 🔥 CHÉP ĐÈ CLASS NÀY ĐỂ THÊM BIẾN bX, bY, iX, iY CHO TÒA NHÀ
+	// 🔥 1. Định nghĩa Enum quản lý phân loại tòa nhà
+    public enum FacilityType {POLICE, HOSPITAL, FIRE_DEPT, RESIDENTIAL, INDUSTRY, PARK}
+
+    // 🔥 2. Cập nhật class Facility
     public static class Facility {
         public String name;
-        public double bX, bY; // Tọa độ chính xác của Tòa Nhà
-        public double iX, iY; // Điểm giao cắt vuông góc với đường chính
-        public Junction from, to; // Trục đường chính
-        
-        public Facility(String name, double bX, double bY, Junction from, Junction to) {
-            this.name = name; this.bX = bX; this.bY = bY; this.from = from; this.to = to;
-            // Toán học Vector: Tính điểm giao cắt vuông góc từ nhà ra đường chính
+        public FacilityType type; // Biến phân loại chuẩn
+        public double bX, bY; 
+        public double iX, iY; 
+        public Junction from, to; 
+
+        // Constructor mới bắt buộc phải truyền FacilityType
+        public Facility(String name, FacilityType type, double bX, double bY, Junction from, Junction to) {
+            this.name = name; 
+            this.type = type; // Gán loại tòa nhà
+            this.bX = bX; this.bY = bY; this.from = from; this.to = to;
+            
+            // Toán học Vector giữ nguyên
             double dx = to.getX() - from.getX();
             double dy = to.getY() - from.getY();
             double lenSq = dx*dx + dy*dy;
@@ -60,30 +68,25 @@ public class CityMap {
             cNW_N, cNE_N, cNW_W, cSW_W, cNE_E, cSE_E, cSW_S, cSE_S
         ));
 
-     // File: CityMap.java
-
         // =====================================================================
-     // 🔥 ĐÃ FIX: Dời Sở Cứu Hỏa về bên phải đường (X=500) và đi đúng làn chiều đi lên (cSW_W -> cNW_W)
-        facilities.add(new Facility("Sở Cứu Hỏa", 500, 1300, cSW_W, cNW_W));     // 1: Lên
-        facilities.add(new Facility("Khu Dân Cư 2", 100, 2200, cNW_W, cSW_W));   // 2: Xuống
-        
+        facilities.add(new Facility("Sở Cứu Hỏa", FacilityType.FIRE_DEPT, 500, 1300, cSW_W, cNW_W));       // 1: Lên
+        facilities.add(new Facility("Khu Dân Cư 2", FacilityType.RESIDENTIAL, 100, 2200, cNW_W, cSW_W));   // 2: Xuống
+
         // Đảo chiều (Đi từ Phải sang Trái) để nhà nằm ở lề phải
-        facilities.add(new Facility("Khu Dân Cư 3", 1500, 100, cNE_N, cNW_N));   // 3: Trái
-        facilities.add(new Facility("Khu Vui Chơi", 1500, 750, jNE, jNW));       // 4: Trái
-        facilities.add(new Facility("Khu Dân Cư 1", 1500, 2250, jSE, jSW));      // 5: Trái
-        
-        // Đảo chiều (Đi từ Dưới lên Trên) để nhà nằm ở lề phải
-        facilities.add(new Facility("Khu Dân Cư 4", 1300, 3000, cSW_S, jSW));    // 6: Lên
-        
-        facilities.add(new Facility("Khu Dân Cư 5", 2000, 3800, cSW_S, cSE_S));  // 7: Phải
-        facilities.add(new Facility("Sở Cảnh Sát", 3100, 3200, cSE_S, jSE));     // 8: Chéo lên
-        
-        // Đảo chiều (Đi từ Dưới lên Trên)
-        facilities.add(new Facility("Khu Công Nghiệp", 4000, 1950, cSE_E, jRoundabout)); // 9: Chéo lên trái
+        facilities.add(new Facility("Khu Dân Cư 3", FacilityType.RESIDENTIAL, 1500, 100, cNE_N, cNW_N));   // 3: Trái
+        facilities.add(new Facility("Khu Vui Chơi", FacilityType.PARK, 1500, 750, jNE, jNW));              // 4: Trái
+        facilities.add(new Facility("Khu Dân Cư 1", FacilityType.RESIDENTIAL, 1500, 2250, jSE, jSW));      // 5: Trái
 
-        // 🔥 ĐÃ FIX: Dời Bệnh viện về X=2800 (Sau cầu vượt, gần đèn giao thông jNE)
-        facilities.add(new Facility("Bệnh Viện", 2800, 650, cNE_E, jNE));        // 10: Trái
-        // =====================================================================
+        // Đảo chiều (Đi từ Dưới lên Trên) để nhà nằm ở lề phải
+        facilities.add(new Facility("Khu Dân Cư 4", FacilityType.RESIDENTIAL, 1300, 3000, cSW_S, jSW));    // 6: Lên
+        facilities.add(new Facility("Khu Dân Cư 5", FacilityType.RESIDENTIAL, 2000, 3800, cSW_S, cSE_S));  // 7: Phải
+        facilities.add(new Facility("Sở Cảnh Sát", FacilityType.POLICE, 3100, 3200, cSE_S, jSE));          // 8: Chéo lên
+
+        // Đảo chiều (Đi từ Dưới lên Trên)
+        facilities.add(new Facility("Khu Công Nghiệp", FacilityType.INDUSTRY, 4000, 1950, cSE_E, jRoundabout)); // 9: Chéo lên trái
+        
+        // Đã dời Bệnh viện về X=2800 (Sau cầu vượt, gần đèn giao thông jNE)
+        facilities.add(new Facility("Bệnh Viện", FacilityType.HOSPITAL, 2800, 650, cNE_E, jNE));           // 10: Trái
         // =====================================================================
 
         roadSegments.add(RoadSegment.between(jNW, jNE));      

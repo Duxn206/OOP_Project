@@ -33,18 +33,20 @@ public class VehicleFactory {
         // 1. Lọc điểm xuất phát theo đúng loại xe
         List<CityMap.Facility> validFacilities = new ArrayList<>();
         if (map.getFacilities() != null) {
-            for (CityMap.Facility f : map.getFacilities()) {
+        	for (CityMap.Facility f : map.getFacilities()) {
+                // 🔥 ĐÃ FIX: Dùng Enum thay vì soi tên String!
                 if (chosenType.equals("PoliceCar")) {
-                    if (f.name.contains("Cảnh Sát")) validFacilities.add(f);
-                } 
+                    if (f.type == CityMap.FacilityType.POLICE) validFacilities.add(f);
+                }
                 else if (chosenType.equals("Ambulance")) {
-                    if (f.name.contains("Bệnh")) validFacilities.add(f);
-                } 
+                    if (f.type == CityMap.FacilityType.HOSPITAL) validFacilities.add(f);
+                }
                 else if (chosenType.equals("FireTruck")) {
-                    if (f.name.contains("Cứu Hỏa")) validFacilities.add(f);
-                } 
+                    if (f.type == CityMap.FacilityType.FIRE_DEPT) validFacilities.add(f);
+                }
                 else {
-                    if (!f.name.contains("Cảnh Sát") && !f.name.contains("Bệnh") && !f.name.contains("Cứu Hỏa")) {
+                    // Xe dân sự đẻ ra ở khu Dân cư, Công nghiệp, Công viên
+                    if (f.type == CityMap.FacilityType.RESIDENTIAL || f.type == CityMap.FacilityType.INDUSTRY || f.type == CityMap.FacilityType.PARK) {
                         validFacilities.add(f);
                     }
                 }

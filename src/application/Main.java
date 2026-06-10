@@ -1,4 +1,3 @@
-// File: Main.java
 package application;
 
 import javafx.application.Application;
@@ -107,39 +106,25 @@ public class Main extends Application {
             
 
             canvas.setOnMouseClicked(event -> {
-                
-                // 🔥 SỬA DÒNG NÀY: Dùng trực tiếp biến currentZoom của class Main
                 double zoom = currentZoom; 
-                
                 double clickX = event.getX() / zoom;
                 double clickY = event.getY() / zoom;
 
-                Vehicles closestVehicle = null;
-                double minDistance = 60; // Bán kính vợt quét chuột
-
-                for (Vehicles v : controller.getVehicles()) {
-                    double dist = Math.hypot(v.x - clickX, v.y - clickY);
-                    if (dist < minDistance) {
-                        minDistance = dist;
-                        closestVehicle = v;
-                    }
-                }
+                // Giao diện chỉ việc "hỏi" Controller xem ở X, Y này có xe không!
+                Vehicles closestVehicle = controller.getVehicleAt(clickX, clickY);
 
                 if (closestVehicle != null) {
-                    // Nếu click trùng con xe đang được chọn trước đó -> Bỏ chọn (Toggle Off)
                     if (closestVehicle == currentlySelectedVehicle) {
                         currentlySelectedVehicle = null;
                         controller.selectVehicleByObject(null);
                         vehicleList.getSelectionModel().clearSelection();
                     } else {
-                        // Click trúng xe mới -> Chọn xe (Toggle On)
                         currentlySelectedVehicle = closestVehicle;
                         controller.selectVehicleByObject(closestVehicle);
                         vehicleList.getSelectionModel().select(closestVehicle);
                         vehicleList.scrollTo(closestVehicle); 
                     }
                 } else {
-                    // Click ra cỏ trống -> Hủy chọn toàn cục
                     currentlySelectedVehicle = null;
                     controller.selectVehicleByObject(null);
                     vehicleList.getSelectionModel().clearSelection();
@@ -202,6 +187,7 @@ public class Main extends Application {
 
             btnSpawn.setOnAction(e -> {
                 System.out.println("Đã click nút Spawn!");
+                controller.spawnRandomVehicle();
                 canvas.requestFocus();
             });
             
@@ -276,16 +262,14 @@ public class Main extends Application {
 
             controller.startSimulation();
             
-            // ====================================================================
-            // 🔥 ĐÃ FIX 3: CHỐNG CHÈ SƠ ĐỒ LƯỚI 60 FRAME/S - GIỮ LISTVIEW ỔN ĐỊNH
-            // ====================================================================
+            final long[] lastUIRefresh = {0};
             new javafx.animation.AnimationTimer() {
                 @Override
                 public void handle(long now) {
                     List<Vehicles> currentVehicles = controller.getVehicles();
                     List<Vehicles> listItems = vehicleList.getItems();
                     
-                    // Thuật toán kiểm tra chênh lệch thực thể (Chỉ nạp lại khi có xe biến mất/xuất hiện)
+                    // 1. Kiểm tra xem có xe nào mới đẻ ra hoặc vừa bị xóa đi không
                     boolean changed = false;
                     if (listItems.size() != currentVehicles.size()) {
                         changed = true;
@@ -298,18 +282,23 @@ public class Main extends Application {
                         }
                     }
                     
+                    // 2. Nếu có thay đổi danh sách thì cập nhật lại ListView
                     if (changed) {
                         vehicleList.getItems().setAll(currentVehicles);
                     }
-
-                 // Trong AnimationTimer, đoạn này là "trùm cuối"
-                    if (currentlySelectedVehicle != null && controller.getVehicles().contains(currentlySelectedVehicle)) {
-                        // Chỉ select nếu nó chưa được select (tránh refresh liên tục làm đơ click)
+                    
+                    // 3. Giữ vệt sáng (Highlight) cho chiếc xe đang được người dùng chọn
+                    if (currentlySelectedVehicle != null && currentVehicles.contains(currentlySelectedVehicle)) {
                         if (vehicleList.getSelectionModel().getSelectedItem() != currentlySelectedVehicle) {
                             vehicleList.getSelectionModel().select(currentlySelectedVehicle);
                         }
                     }
-                    vehicleList.refresh();
+
+                    // 4. 🔥 CHỐT CHẶN: Chỉ cập nhật (Refresh) lại các con số text hiển thị 4 lần/giây!
+                    if (now - lastUIRefresh[0] > 250_000_000L) {
+                        vehicleList.refresh();
+                        lastUIRefresh[0] = now;
+                    }
                 }
             }.start();
             

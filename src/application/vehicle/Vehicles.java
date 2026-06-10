@@ -1,7 +1,7 @@
 package application.vehicle;
-import javafx.scene.media.AudioClip;
+import javafx.scene.media.MediaPlayer;
 import java.util.List;
-
+import javafx.scene.paint.Color;
 import application.map.CityMap;
 import application.map.Junction; 
 import application.SoundManager;
@@ -16,22 +16,17 @@ public abstract class Vehicles {
     public boolean isEmergency;     // Cờ đánh dấu xe ưu tiên
     private static int nextId = 1;
     private int vehicleId;
-    private String driverMode;
     // --- BỘ NÃO ĐIỀU KHIỂN (STRATEGY PATTERN) ---
     public DrivingStrategy driverBrain; 
     public boolean isFinished = false; // Đã đến đích chưa?
     public boolean isParking = false;
-    public int junctionsPassed = 0;    // Số ngã tư đã đi qua
-    public int junctionLimit;          // Quota ngã tư được phép đi
     public boolean wasRendered = false;
-    // --- THÔNG TIN ĐIỀU HƯỚNG ---
-    protected String plannedRoute = "STRAIGHT"; // Hướng định rẽ: "LEFT", "RIGHT", "STRAIGHT"
     protected Junction targetJunction;          // Ngã rẽ mục tiêu phía trước
     protected boolean isInRoundabout = false;   // Trạng thái: đang trong vòng xuyến
     protected Junction startJunction;
  // --- THUỘC TÍNH MỚI CHO ÂM THANH ---
     protected boolean isMuted = true; // Mặc định tất cả xe BỊ TẮT ÂM lúc đầu
-    protected AudioClip engineSound;
+    public MediaPlayer engineSound; // 🔥 Đã đổi thành MediaPlayer
     public boolean isEmerging = false; // Đang từ đường nhánh chui ra
     public Object targetFacility = null; // Tòa nhà đang muốn rẽ vào
     // Hàm khởi tạo âm thanh (Gọi hàm này ở cuối Constructor của class Vehicles)
@@ -41,7 +36,8 @@ public abstract class Vehicles {
     public boolean isSelected() {
         return selected;
     }
-
+    protected Color baseColor;
+    public Color getBaseColor() { return this.baseColor; }
     public void setSelected(boolean selected) {
         this.selected = selected;
     }
@@ -49,13 +45,12 @@ public abstract class Vehicles {
     // Thay thế hàm toggleMute() cũ bằng hàm an toàn này
     public void toggleMute() {
         this.isMuted = !this.isMuted;
-        
         if (this.engineSound != null) {
             if (this.isMuted) {
-                this.engineSound.stop(); // Dừng phát hoàn toàn
+                this.engineSound.pause(); // 🔥 Tạm dừng máy phát nhạc của riêng xe này
                 System.out.println("-> [MUTE] Đã tắt tiếng xe: " + this.getDisplayName());
             } else {
-                this.engineSound.play(); // Phát lại từ đầu hoặc tiếp tục
+                this.engineSound.play(); // 🔥 Bật lại máy phát nhạc
                 System.out.println("-> [PLAY] Đã bật tiếng xe: " + this.getDisplayName());
             }
         }
@@ -69,8 +64,10 @@ public abstract class Vehicles {
     }
 
     // Hàm dọn dẹp âm thanh khi xe bị xóa khỏi simulation (Tránh tràn bộ nhớ và lỗi tiếng lặp)
+
     public void stopAllSounds() {
-        if (engineSound != null && engineSound.isPlaying()) {
+        // 🔥 ĐÃ FIX: Thay thế hoàn toàn .isPlaying() bằng .getStatus() chuẩn MediaPlayer
+        if (engineSound != null && engineSound.getStatus() == javafx.scene.media.MediaPlayer.Status.PLAYING) {
             engineSound.stop();
         }
     }
@@ -91,22 +88,11 @@ public abstract class Vehicles {
         this.isEmergency = isEmergency;
         this.driverBrain = driverBrain;
 
-        if (driverBrain instanceof AggressiveDriver) {
-            driverMode = "Aggressive";
-        }
-        else if (driverBrain instanceof PriorityDriver) {
-            driverMode = "Priority";
-        }
-        else {
-            driverMode = "Normal";
-        }
-        // Xe sẽ đi từ 4 đến 10 ngã tư rồi biến mất
-        this.junctionLimit = 4 + new java.util.Random().nextInt(7);
         
         // --- MỚI THÊM: Ghi chép lại thời điểm đẻ ra xe ---
         this.spawnTime = System.currentTimeMillis();
         this.vehicleId = nextId++;
-        this.engineSound = SoundManager.getSound(type);
+        this.engineSound = SoundManager.getMediaPlayer(type); // 🔥 Gọi tên hàm mới
     }
 
     // --- MỚI THÊM: Hàm kiểm tra xe có phải là xe mới spawn (dưới 2 giây) không ---
@@ -144,9 +130,6 @@ public abstract class Vehicles {
     public boolean isInRoundabout() { return isInRoundabout; }
     public void setInRoundabout(boolean isInRoundabout) { this.isInRoundabout = isInRoundabout; }
 
-    public String getPlannedRoute() { return plannedRoute; }
-    public void setPlannedRoute(String route) { this.plannedRoute = route; }
-
     public Junction getTargetJunction() { return targetJunction; }
     public void setTargetJunction(Junction j) { this.targetJunction = j; }
 
@@ -177,36 +160,21 @@ public abstract class Vehicles {
         return type + " #" + vehicleId;
     }
     public String getDriverMode() {
-
-        if (driverBrain instanceof AggressiveDriver)
-            return "AGGRESSIVE";
-
-        if (driverBrain instanceof PriorityDriver)
-            return "PRIORITY";
-
-        return "NORMAL";
+        return driverBrain.getModeName(); // 🔥 Đa hình (Polymorphism) tự động giải quyết!
     }
 
     public void toggleDrivingMode() {
-
-        // Xe ưu tiên không cho đổi
-        if (isEmergency) {
-            return;
-        }
-
-        // Normal -> Aggressive
-        if (driverMode.equals("Normal")) {
-
-            driverBrain = new AggressiveDriver();
-            driverMode = "Aggressive";
-        }
-
-        // Aggressive -> Normal
-        else if (driverMode.equals("Aggressive")) {
-
-            driverBrain = new NormalDriver();
-            driverMode = "Normal";
+        if (isEmergency) return;
+        
+        
+        if ("NORMAL".equals(this.getDriverMode())) {
+            this.driverBrain = new AggressiveDriver();
+        } else if ("AGGRESSIVE".equals(this.getDriverMode())) {
+            this.driverBrain = new NormalDriver();
         }
     }
-    
+ // Xe tự biết mình đã chạy lố ra khỏi bản đồ hay chưa
+    public boolean isOutOfBounds() {
+        return this.x < -100 || this.y < -100 || this.x > 5100 || this.y > 4100;
+    }
 }
