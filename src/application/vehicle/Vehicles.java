@@ -1,101 +1,115 @@
 package application.vehicle;
+
 import javafx.scene.media.MediaPlayer;
-import java.util.List;
 import javafx.scene.paint.Color;
 import application.map.CityMap;
 import application.map.Junction; 
+import application.map.SpatialGrid; 
 import application.SoundManager;
 
+/**
+ * Lớp trừu tượng Vehicles: Khung mẫu cơ bản cho tất cả phương tiện.
+ * Quản lý trạng thái vật lý, bộ não điều khiển (Strategy Pattern), 
+ * và trình phát âm thanh riêng biệt cho từng đối tượng.
+ */
 public abstract class Vehicles {
+    
     // --- THUỘC TÍNH VẬT LÝ ---
-    public double x, y;             // Tọa độ của xe 
-    public int width, height;       // Kích thước xe
-    public String type;             // Loại xe (VD: "Car", "Ambulance")
-    public double speed;
-    public double angle;            // Góc hướng di chuyển (Độ)
-    public boolean isEmergency;     // Cờ đánh dấu xe ưu tiên
-    private static int nextId = 1;
-    private int vehicleId;
+    public double x, y;               // Tọa độ hiện tại trên bản đồ
+    public int width, height;         // Kích thước khung hình xe
+    public String type;               // Loại xe ("Car", "Ambulance", v.v.)
+    public double speed;              // Vận tốc hiện tại
+    public double angle;              // Góc hướng di chuyển (Độ)
+    public boolean isEmergency;       // Xe ưu tiên (Cứu thương, Cảnh sát...)
+    public final VehicleConfig config;
+    private static int nextId = 1;    // Biến tĩnh cấp ID tự động cho xe mới
+    private int vehicleId;            // ID định danh duy nhất của xe
+    
     // --- BỘ NÃO ĐIỀU KHIỂN (STRATEGY PATTERN) ---
-    public DrivingStrategy driverBrain; 
-    public boolean isFinished = false; // Đã đến đích chưa?
-    public boolean isParking = false;
-    public boolean wasRendered = false;
-    protected Junction targetJunction;          // Ngã rẽ mục tiêu phía trước
-    protected boolean isInRoundabout = false;   // Trạng thái: đang trong vòng xuyến
-    protected Junction startJunction;
- // --- THUỘC TÍNH MỚI CHO ÂM THANH ---
-    protected boolean isMuted = true; // Mặc định tất cả xe BỊ TẮT ÂM lúc đầu
-    public MediaPlayer engineSound; // 🔥 Đã đổi thành MediaPlayer
-    public boolean isEmerging = false; // Đang từ đường nhánh chui ra
-    public Object targetFacility = null; // Tòa nhà đang muốn rẽ vào
-    // Hàm khởi tạo âm thanh (Gọi hàm này ở cuối Constructor của class Vehicles)
- // Thay thế hàm initEngineSound() cũ bằng hàm này
-    private boolean selected = false;
+    public DrivingStrategy driverBrain; // Chiến thuật lái xe (Normal, Aggressive, Priority)
+    
+    // --- TRẠNG THÁI VẬN HÀNH ---
+    public boolean isFinished = false;      // Xe đã hoàn thành hành trình
+    public boolean isParking = false;       // Xe đang thực hiện rẽ vào bãi đỗ
+    public boolean wasRendered = false;     // Cờ kiểm tra hiển thị
+    protected Junction targetJunction;      // Nút giao đích đến phía trước
+    protected boolean isInRoundabout = false; // Đang trong bùng binh
+    protected Junction startJunction;       // Nút giao xuất phát
 
-    public boolean isSelected() {
-        return selected;
-    }
-    protected Color baseColor;
+    // --- ÂM THANH (MEDIA PLAYER) ---
+    protected boolean isMuted = true;       // Mặc định xe im lặng khi mới khởi tạo
+    public MediaPlayer engineSound;         // Trình phát âm thanh riêng cho mỗi xe
+    public boolean isEmerging = false;      // Xe đang từ ngõ chui ra đường chính
+    public Object targetFacility = null;    // Tòa nhà xe đang hướng tới
+    
+    private boolean selected = false;       // Xe có đang được người dùng chọn không?
+    protected Color baseColor;              // Màu sắc hiển thị
+    public int currentLane = 1; // Mặc định đi làn 1 (sát lề phải)
+    public int maxLanes = 3;    // Số làn mỗi chiều
+    // --- CÁC HÀM XỬ LÝ TRẠNG THÁI ---
+
+    public boolean isSelected() { return selected; }
     public Color getBaseColor() { return this.baseColor; }
-    public void setSelected(boolean selected) {
-        this.selected = selected;
-    }
+    public void setSelected(boolean selected) { this.selected = selected; }
 
-    // Thay thế hàm toggleMute() cũ bằng hàm an toàn này
+    /**
+     * Bật/Tắt tiếng động cơ của xe.
+     * Sử dụng MediaPlayer để tạm dừng/phát âm thanh.
+     */
     public void toggleMute() {
         this.isMuted = !this.isMuted;
         if (this.engineSound != null) {
             if (this.isMuted) {
-                this.engineSound.pause(); // 🔥 Tạm dừng máy phát nhạc của riêng xe này
+                this.engineSound.pause();
                 System.out.println("-> [MUTE] Đã tắt tiếng xe: " + this.getDisplayName());
             } else {
-                this.engineSound.play(); // 🔥 Bật lại máy phát nhạc
+                this.engineSound.play();
                 System.out.println("-> [PLAY] Đã bật tiếng xe: " + this.getDisplayName());
             }
         }
     }
- // 🔥 THÊM HÀM NÀY VÀO CUỐI FILE VEHICLES.JAVA ĐỂ LẤY THỜI GIAN SINH XE
-    public long getSpawnTime() {
-        return this.spawnTime;
-    }
-    public boolean isMuted() {
-        return isMuted;
-    }
 
-    // Hàm dọn dẹp âm thanh khi xe bị xóa khỏi simulation (Tránh tràn bộ nhớ và lỗi tiếng lặp)
-
-    public void stopAllSounds() {
-        // 🔥 ĐÃ FIX: Thay thế hoàn toàn .isPlaying() bằng .getStatus() chuẩn MediaPlayer
-        if (engineSound != null && engineSound.getStatus() == javafx.scene.media.MediaPlayer.Status.PLAYING) {
-            engineSound.stop();
-        }
-    }
-    // --- MỚI THÊM: Biến lưu thời gian xe được sinh ra ---
-    private long spawnTime;
+    public long getSpawnTime() { return this.spawnTime; }
+    public boolean isMuted() { return isMuted; }
 
     /**
-     * Constructor khởi tạo xe
+     * Dọn dẹp âm thanh: Dừng máy phát nếu xe bị hủy khỏi simulation.
      */
-    public Vehicles(double x, double y, int width, int height, double speed, double angle, String type, DrivingStrategy driverBrain, boolean isEmergency) {
-        this.x = x;
-        this.y = y;
-        this.width = width;
-        this.height = height;
-        this.angle = angle;
-        this.speed = speed;
-        this.type = type;
-        this.isEmergency = isEmergency;
-        this.driverBrain = driverBrain;
-
-        
-        // --- MỚI THÊM: Ghi chép lại thời điểm đẻ ra xe ---
-        this.spawnTime = System.currentTimeMillis();
-        this.vehicleId = nextId++;
-        this.engineSound = SoundManager.getMediaPlayer(type); // 🔥 Gọi tên hàm mới
+    public void stopAllSounds() {
+        if (engineSound != null && engineSound.getStatus() == javafx.scene.media.MediaPlayer.Status.PLAYING) {
+            engineSound.stop();
+            engineSound.dispose(); 
+            engineSound = null;    // Cắt đứt tham chiếu
+        }
     }
 
-    // --- MỚI THÊM: Hàm kiểm tra xe có phải là xe mới spawn (dưới 2 giây) không ---
+    private long spawnTime; // Thời điểm xe xuất hiện trên bản đồ
+
+    /**
+     * Constructor khởi tạo xe.
+     */
+    public Vehicles(double x, double y, VehicleConfig config, DrivingStrategy driverBrain) {
+        this.x = x;
+        this.y = y;
+        this.config = config; // Gán config
+        
+        // Tự động rút trích thông số từ config ra
+        this.type = config.typeName;
+        this.width = config.width;
+        this.height = config.height;
+        this.speed = config.baseSpeed;
+        this.isEmergency = config.isEmergency;
+        this.driverBrain = driverBrain;
+
+        this.spawnTime = System.currentTimeMillis();
+        this.vehicleId = nextId++;
+        // Cấp phát trình phát âm thanh từ SoundManager (mỗi xe 1 player riêng)
+        this.engineSound = SoundManager.getMediaPlayer(type); 
+    }
+
+    /**
+     * Kiểm tra xe mới được sinh ra dưới 2 giây.
+     */
     public boolean isNewlySpawned() {
         return (System.currentTimeMillis() - this.spawnTime) < 2000; 
     }
@@ -104,28 +118,26 @@ public abstract class Vehicles {
     public void setStartJunction(Junction j) { this.startJunction = j; }
     
     /**
-     * HÀM QUAN TRỌNG NHẤT CỦA STRATEGY PATTERN
+     * Cập nhật hành vi: Gọi hàm từ driverBrain (DrivingStrategy) 
+     * để xe tự quyết định hành động tiếp theo.
      */
-    public void updateBehavior(CityMap map, List<Vehicles> allVehicles) {
+    public void updateBehavior(CityMap map, SpatialGrid grid) {
         if (this.driverBrain != null) {
-            this.driverBrain.updateBehavior(this, map, allVehicles);
+            this.driverBrain.updateBehavior(this, map, grid);
         }
     }
 
     /**
-     * Di chuyển cơ bản dựa trên vận tốc và góc hướng (Toán học Vector)
+     * Tính toán tọa độ mới dựa trên vận tốc và góc lái.
      */
     public void move() {
-        // Bí thuật: Scale toàn bộ vận tốc của thế giới xuống còn 20%
-        double timeScale = 0.2; 
+        double timeScale = 0.2; // Hệ số làm chậm để mô phỏng mượt hơn
         
         this.x += (speed * timeScale) * Math.cos(Math.toRadians(angle));
         this.y += (speed * timeScale) * Math.sin(Math.toRadians(angle));
     }
 
-    // ==========================================
-    // GETTER & SETTER DÀNH CHO CÁC CLASS KHÁC
-    // ==========================================
+    // --- CÁC HÀM GETTER & SETTER ---
 
     public boolean isInRoundabout() { return isInRoundabout; }
     public void setInRoundabout(boolean isInRoundabout) { this.isInRoundabout = isInRoundabout; }
@@ -142,30 +154,25 @@ public abstract class Vehicles {
     public double getX() { return x; }
     public double getY() { return y; }
 
-    public void setDriverType(DrivingStrategy moveType) {
-        this.driverBrain = moveType;
-    }
-
+    public void setDriverType(DrivingStrategy moveType) { this.driverBrain = moveType; }
     public String getType() { return type; }
     
-    // Lấy chiều dài
     public double getLength() { return this.height; }
-
-    // Lấy chiều rộng
     public double getWidth() { return this.width; }
-    public int getVehicleId() {
-        return vehicleId;
-    }
-    public String getDisplayName() {
-        return type + " #" + vehicleId;
-    }
-    public String getDriverMode() {
-        return driverBrain.getModeName(); // 🔥 Đa hình (Polymorphism) tự động giải quyết!
-    }
+    public int getVehicleId() { return vehicleId; }
+    
+    public String getDisplayName() { return type + " #" + vehicleId; }
 
+    /**
+     * Lấy tên chiến thuật lái (Normal/Aggressive) từ driverBrain.
+     */
+    public String getDriverMode() { return driverBrain.getModeName(); }
+
+    /**
+     * Thay đổi chế độ lái (Chỉ áp dụng cho xe thường).
+     */
     public void toggleDrivingMode() {
         if (isEmergency) return;
-        
         
         if ("NORMAL".equals(this.getDriverMode())) {
             this.driverBrain = new AggressiveDriver();
@@ -173,7 +180,10 @@ public abstract class Vehicles {
             this.driverBrain = new NormalDriver();
         }
     }
- // Xe tự biết mình đã chạy lố ra khỏi bản đồ hay chưa
+
+    /**
+     * Kiểm tra xe có vượt ra ngoài phạm vi bản đồ không.
+     */
     public boolean isOutOfBounds() {
         return this.x < -100 || this.y < -100 || this.x > 5100 || this.y > 4100;
     }

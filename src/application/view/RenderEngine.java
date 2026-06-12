@@ -1,4 +1,3 @@
-// File: RenderEngine.java
 package application.view;
 
 import java.util.List;

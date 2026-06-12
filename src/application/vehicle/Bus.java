@@ -1,4 +1,3 @@
-// File: Bus.java
 package application.vehicle;
 
 /**
@@ -8,17 +7,8 @@ package application.vehicle;
  */
 public class Bus extends Vehicles {
 
-    public Bus(double x, double y, DrivingStrategy strategy) {
-        /**
-         * super(x, y, width, height, speed, angle, type, brain, isEmergency)
-         * * - width=60: Chiều dài xe buýt (dài hơn xe con)
-         * - height=18: Chiều ngang xe (đã thu nhỏ từ 20 xuống 18 để không cạ vạch)
-         * - speed=2.5: Tốc độ cơ sở của xe buýt
-         * - isEmergency=false: Xe thường, phải dừng đèn đỏ
-         */
-        super(x, y, 60, 18, 2.5, 0, "Bus", strategy, false);
+    public Bus(double x, double y, DrivingStrategy brain) {
+    	super(x, y, VehicleConfig.BUS, brain);
     }
 
-    // Không cần Override updateBehavior và draw nữa. 
-    // Mọi thứ đã có lớp cha Vehicles và lớp vẽ RenderEngine lo.
 }

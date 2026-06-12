@@ -1,4 +1,3 @@
-// File: FireTruck.java
 package application.vehicle;
 
 /**
@@ -8,8 +7,6 @@ package application.vehicle;
 public class FireTruck extends Vehicles {
 
     public FireTruck(double x, double y, DrivingStrategy brain) {
-        // x, y, width, height, speed, angle, type, brain, isEmergency
-        // Xe chữa cháy lớn: 50x25, tốc độ vừa phải: 2.2, isEmergency = true
-        super(x, y, 50, 25, 2.2, 0, "FireTruck", brain, true);
+    	super(x, y, VehicleConfig.FIRE_TRUCK, brain);
     }
 }

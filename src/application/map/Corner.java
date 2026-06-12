@@ -1,4 +1,3 @@
-// File: Corner.java
 package application.map;
 
 public class Corner extends Junction {
